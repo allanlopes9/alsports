@@ -335,6 +335,14 @@ O arquivo `.env` é utilizado somente localmente e não deve ser versionado.
 
 O `.env.example` contém apenas placeholders e serve como referência para a configuração do ambiente.
 
+O `application.properties` não define datasource e mantém `spring.profiles.default=none`. A conexão com o banco é configurada somente nos perfis:
+
+- `application-dev.properties`: usa `DB_DEV_URL`, `DB_DEV_USERNAME` e `DB_DEV_PASSWORD`, com padrões locais para o banco `alsports_dev` e o usuário `alsports_app`;
+- `application-test.properties`: fica apenas em `src/test/resources`, usa `DB_TEST_URL`, `DB_TEST_USERNAME` e `DB_TEST_PASSWORD` para o banco `alsports_test` e não entra no artefato de produção;
+- `application-prod.properties`: recebe `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` do ambiente de implantação.
+
+Para executar a aplicação localmente, ative explicitamente o perfil `dev`. As variáveis `DB_USERNAME` e `DB_PASSWORD` pertencem ao perfil `prod`, não ao padrão.
+
 ### Segurança
 
 Nunca devem ser versionados:
@@ -891,6 +899,13 @@ Resultados medidos no AL Sports:
 | Resultado da Aula 15 | 353 | 85,21% | 71,57% | 84,04% | 85,06% | 94,95% |
 | Resultado final da Aula 17 | 425 | 87,03% | 75,07% | 86,27% | 85,57% | 95,69% |
 
+Verificação da entrega das aulas 00–17 (26/11/2026): o `mvn -B clean verify` desta
+árvore executou **465 testes**, com 0 falhas, 0 erros e 0 ignorados, e aprovou o
+portão com **86,51% de linhas** e **74,81% de branches** em 121 classes
+(`target/site/jacoco/jacoco.csv`). O valor 425 da linha acima é o registro
+histórico do marco da Aula 17; a medição atual inclui os testes publicados
+depois daquele marco. Com o perfil `dev`, `GET /api/health` respondeu `200 OK`.
+
 O `ClienteService` passou de 28,6% para 88,6% de linhas e 83,3% de branches. O `ContaAcesso` permanece em 100% de linhas e branches. O `mvn -B clean verify` final da Aula 17 analisou 116 classes e aprovou o portão com 87,03% de linhas e 75,07% de branches, acima dos mínimos de 70% e 40%.
 
 Para executar o ciclo completo com cobertura e portão:
@@ -992,6 +1007,8 @@ Para compilar:
 Para executar a aplicação:
 
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
+
+O perfil `dev` é obrigatório: o `application.properties` não contém datasource e `spring.profiles.default=none`.
 
 ## Aulas concluídas
 
@@ -1173,6 +1190,50 @@ docs/tema-do-projeto.md
 A collection do Postman da Aula 17 está disponível em:
 
 docs/postman/AL-Sports-Aula-17.postman_collection.json
+
+A documentação da Aula 00 está disponível em:
+
+docs/00aula/00aula.md
+
+A documentação da Aula 01 está disponível em:
+
+docs/01aula/01aula.md
+
+A documentação da Aula 02 está disponível em:
+
+docs/02aula/02aula.md
+
+A documentação da Aula 03 está disponível em:
+
+docs/03aula/03aula.md
+
+A documentação da Aula 04 está disponível em:
+
+docs/04aula/04aula.md
+
+A documentação da Aula 05 está disponível em:
+
+docs/05aula/05aula.md
+
+A documentação da Aula 06 está disponível em:
+
+docs/06aula/06aula.md
+
+A documentação da Aula 07 está disponível em:
+
+docs/07aula/07aula.md
+
+A documentação da Aula 08 está disponível em:
+
+docs/08aula/08aula.md
+
+A documentação da Aula 09 está disponível em:
+
+docs/09aula/09aula.md
+
+A documentação da Aula 10 está disponível em:
+
+docs/10aula/10aula.md
 
 A documentação da Aula 11 está disponível em:
 

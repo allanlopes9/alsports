@@ -86,6 +86,39 @@ git log -1 --oneline
 
 O ponto de partida deve estar no marco `aula-14-autorizacao-perfis`. Não continue se houver alterações desconhecidas ou falhas anteriores.
 
+## Erro, defeito e falha
+
+Três palavras são frequentemente usadas como sinônimo, mas descrevem momentos
+diferentes de um problema:
+
+| Conceito | Definição | Exemplo no AL Sports |
+| --- | --- | --- |
+| **Erro** | decisão ou ação humana que introduz o problema | esquecer a validação de saldo em `retirarEstoque` |
+| **Defeito** | consequência do erro, presente no código | método que permite saldo negativo |
+| **Falha** | manifestação observável do defeito em execução | venda finalizada com estoque negativo |
+
+O teste detecta **falhas**. Ele não elimina o erro que as causou e não prova que
+não existem defeitos adormecidos. Diagnosticar bem significa ligar a falha
+observada ao defeito no código e, depois, ao erro de especificação ou decisão
+que o introduziu.
+
+## Testes como amostra
+
+Um suíte de testes é uma amostra de comportamentos, não uma enumeração
+exaustiva do sistema. Mesmo o projeto com 353 testes não executa todas as
+combinações de entrada, estado do banco, concorrência e configuração.
+
+Isso explica duas decisões registradas nesta aula:
+
+- os testes novos foram escolhidos por **risco** (`ContaAcesso` e
+  `ClienteService`), não por facilidade;
+- a cobertura foi lida por pacote e por classe, não apenas pelo percentual
+  global de 85,21% de linhas.
+
+Amostra boa é representativa: cobre regra de negócio, fronteira, erro e
+integração relevante. Amostra ruim repete o caminho feliz e deixa decisões
+importantes sem verificação.
+
 ## 1. Verificação e validação
 
 ### 1.1 Definições
@@ -243,6 +276,55 @@ void naoDeveAceitarLoginNuloOuEmBranco(String loginInvalido) {
 ```
 
 Uma única regra, quatro execuções registradas pelo JUnit. Isso evita copiar e colar o mesmo teste quatro vezes, sem esconder cenários.
+
+## JUnit Jupiter em profundidade
+
+### Ciclo de vida
+
+Ordem padrão dos callbacks: `@BeforeAll` → `@BeforeEach` → `@Test` →
+`@AfterEach` → `@AfterAll`. No AL Sports, `@BeforeEach` prepara objetos novos
+em testes de domínio e `@ExtendWith(MockitoExtension.class)` cria mocks novos
+por teste. Isso evita que um caso altere o estado do seguinte.
+
+`@BeforeAll` é estático por padrão e deve ser usado apenas para preparação
+realmente compartilhada e imutável. Estado mutável compartilhado entre testes é
+uma das principais fontes de falha intermitente.
+
+### Asserções mais usadas na suíte
+
+| Asserção | Uso típico no projeto |
+| --- | --- |
+| `assertThat(...).isEqualTo(...)` | valores de domínio e DTO |
+| `assertThat(...).containsExactly(...)` | conjuntos de perfis |
+| `assertThrows(...)` | regras que rejeitam operação |
+| `assertAll(...)` | vários atributos de uma mesma entidade |
+| `assertEquals(...)` | mensagens estáveis de exceção |
+| `assertTrue` / `assertFalse` | decisões como `podeAutenticar()` |
+
+O projeto usa AssertJ em testes de domínio e JUnit Jupiter em testes de aplicação.
+As duas bibliotecas coexistem sem conflito; o critério é clareza da asserção,
+não a quantidade de bibliotecas importadas.
+
+### Valores monetários e quantidades com `BigDecimal`
+
+`BigDecimal` exige cuidado em teste e em produção:
+
+```java
+BigDecimal esperado = new BigDecimal("1.500");
+BigDecimal obtido = produto.getQuantidade();
+
+assertEquals(0, esperado.compareTo(obtido));
+```
+
+Use o construtor com `String`, nunca `new BigDecimal(1.5)`: o construtor com
+`double` herda a imprecisão binária. Prefira `compareTo` a `equals` quando a
+escala não é parte da regra — `1.5` e `1.500` representam a mesma quantidade,
+mas não são iguais por `equals`.
+
+As migrações `007-quantidade-decimal.yaml` e a regra de estoque fracionado da
+Aula 10 tornam esse detalhe relevante: o banco usa `NUMERIC(18,3)` e o
+`QuantidadeValidator` rejeita escala superior a três casas. Um teste que usa
+`double` pode esconder exatamente o erro que a migração evita.
 
 ## 5. Dublês de teste e Mockito
 
@@ -738,6 +820,71 @@ O material de referência apresenta oito execuções para `ContaAcessoTest`. O A
 ### 17.7 TDD não simulado
 
 Não foi criada uma falha artificial no código de produção para simular Red–Green–Refactor. A evidência real de Red é a falha controlada do portão de cobertura.
+
+## Mapeamento teoria–prática
+
+| Conceito | Evidência no AL Sports |
+| --- | --- |
+| Verificação vs. validação | suíte verde vs. revisão das asserções de negócio |
+| Erro / defeito / falha | validação ausente → saldo negativo → teste que falha |
+| Amostragem por risco | escolha de `ContaAcessoTest` e `ClienteServiceTest` |
+| Arrange–Act–Assert | testes de `ContaAcesso` e `ClienteService` |
+| JUnit Jupiter | `@ParameterizedTest`, `assertAll`, `assertThrows` |
+| Dublês | repositories mockados em `ClienteServiceTest` |
+| Integração real | PostgreSQL + Liquibase em `Aula10IntegracaoTests` |
+| Contrato | `OpenApiDocumentationTest` |
+| Concorrência | `Aula11ConcorrenciaTests` com `CountDownLatch` |
+| Cobertura | JaCoCo 0.8.16, 85,21% de linhas e 71,57% de branches |
+| Portão | 70% de linhas e 40% de branches, regra `BUNDLE` |
+
+## Checkpoints e pontos de conferência
+
+| Checkpoint | Ação | Evidência |
+| --- | --- | --- |
+| 1 — inventário | listar classes de teste e classificar por nível | tabela da seção 2 preenchida |
+| 2 — teste unitário | aprimorar `ContaAcessoTest` | 20 execuções aprovadas |
+| 3 — medição sem portão | executar `verify` com JaCoCo e ler `jacoco.csv` | baseline de 338 testes e 84,13% de linhas |
+| 4 — portão | adicionar `report` e `check` com 70%/40% | `clean verify` aprovado |
+| 5 — falha controlada | subir limite de branches para 0.90 | `Rule violated ... 0.71` e BUILD FAILURE |
+| 6 — restauração | voltar para 0.40 e rodar novamente | `All coverage checks have been met.` |
+
+O ponto de conferência mais importante é o 5: sem ele, o portão é apenas
+configuração no `pom.xml`. A falha controlada prova que ele bloqueia o build.
+
+## Questões de revisão
+
+1. O que um teste verde prova e o que ele não prova?
+2. Como diferenciar erro, defeito e falha em um incidente?
+3. Por que a suíte é uma amostra e não uma verificação exaustiva?
+4. Quando um mock é útil e quando ele esconde um problema real?
+5. Por que `equals` pode ser armadilha com `BigDecimal`?
+6. Por que o limite de branches foi temporariamente alterado para 0.90?
+7. Por que `ErroResponse` com 0% de cobertura não recebeu teste artificial?
+
+## Atividade orientada
+
+1. Escolha uma classe de domínio do seu tema com pelo menos três regras.
+2. Escreva testes com `assertAll` para o estado inicial e `assertThrows` para
+   cada regra violada.
+3. Crie um teste parametrizado para entradas inválidas equivalentes.
+4. Execute somente a classe e registre o número de execuções.
+5. Meça a cobertura antes e depois e explique a mudança por risco, não por meta.
+
+## Atividade autônoma — ciclo TDD
+
+Escolha uma regra ainda não implementada no projeto temático e conduza
+Red–Green–Refactor: escreva o teste que falha pelo motivo correto, implemente o
+mínimo que o faz passar e refatore sem mudar o comportamento. Registre os três
+momentos com o output do Maven. Se a regra já estiver correta, classifique o
+teste como de caracterização, como foi feito com os testes novos desta aula.
+
+## Avaliação sugerida
+
+- presença de asserções observáveis, não apenas ausência de exceção;
+- cobertura de fronteiras e cenários de erro;
+- justificativa da escolha de mock versus integração real;
+- interpretação do relatório JaCoCo por pacote e por risco;
+- capacidade de explicar a falha controlada do portão.
 
 ## 18. Checklist
 

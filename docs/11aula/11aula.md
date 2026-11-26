@@ -1,5 +1,36 @@
 # Aula 11 — Concorrência de estoque, isolamento transacional e locking
 
+## Apresentação e escopo
+
+Esta aula transforma uma correção local — "a venda inteira desfaz se um item
+falha" — em uma garantia de concorrência: duas requisições que disputam o mesmo
+saldo não podem confirmar vendas acima do estoque. A solução é construída dentro
+da transação, no banco de dados, sem locks em memória e sem alteração de schema.
+
+O escopo é estritamente a finalização de vendas e as movimentações manuais de
+estoque. Consultas, listagens e alterações de preço ou descrição continuam sem
+bloqueio. Segurança com JWT, reserva de estoque na abertura da venda, retry
+automático e `@Version` pertencem a outras aulas ou ficam fora deste material.
+
+## Resultados de aprendizagem
+
+Ao concluir a aula, você deve ser capaz de:
+
+- explicar por que atomicidade não implica isolamento;
+- descrever os quatro níveis de isolamento e os fenômenos que cada um evita;
+- explicar como o MVCC do PostgreSQL permite leitura sem bloqueio de escrita;
+- comparar locking otimista e pessimista e justificar a escolha do AL Sports;
+- reconhecer um deadlock e explicar por que a ordem de aquisição é determinística;
+- localizar no código o ponto exato em que o lock é adquirido;
+- demonstrar, com transações reais, que o saldo nunca fica negativo.
+
+## Pré-requisitos
+
+- Aula 10 concluída, com `Venda`, `ItemVenda` e baixa fracionada funcionando.
+- PostgreSQL 16 em execução e banco `alsports_test` com as migrações aplicadas.
+- Variáveis `DB_TEST_URL`, `DB_TEST_USERNAME` e `DB_TEST_PASSWORD` disponíveis.
+- Entendimento de `@Transactional`, `EntityManager` e `ExecutorService`.
+
 ## Problema
 
 Na Aula 10, a finalização de uma venda passou a executar em uma única transação. Se um item não possui saldo, todas as baixas são desfeitas. Isso impede uma venda parcialmente finalizada, mas não impede que duas requisições leiam o mesmo saldo antes de qualquer gravação.
@@ -16,6 +47,130 @@ A Aula 11 resolve esse cenário com bloqueio pessimista de escrita no banco de d
 - **Bloqueio otimista**: detecta o conflito no momento da gravação, normalmente com versão do registro.
 - **Bloqueio pessimista**: impede o acesso concorrente ao registro antes da alteração.
 - **Deadlock**: duas transações aguardam recursos mantidos uma pela outra.
+
+## Fundamentos — ACID: atomicidade não é isolamento
+
+ACID é um conjunto de quatro garantias, não um sinônimo de "transação segura".
+
+| Propriedade | Pergunta que ela responde | Onde aparece na Aula 11 |
+| --- | --- | --- |
+| **Atomicidade** | A operação termina inteira ou não termina? | Se o segundo item não tem saldo, a baixa do primeiro é desfeita. |
+| **Consistência** | As regras do domínio continuam válidas no fim? | `retirarEstoque` não deixa saldo negativo; a venda só vira `FINALIZADA` se todos os itens passam. |
+| **Isolamento** | O que uma transação enxerga das outras enquanto executa? | É aqui que duas leituras do mesmo saldo podem gerar um resultado errado. |
+| **Durabilidade** | O que foi confirmado sobrevive a uma falha? | Garantida pelo banco após o commit; não é alterada pelo código desta aula. |
+
+O erro conceitual mais comum é acreditar que atomicidade resolve a condição de
+corrida. Ela resolve **metade** do problema: garante que não haverá venda
+parcialmente finalizada. Não garante que duas transações não leiam o mesmo saldo
+`5.000` antes de qualquer gravação. Para isso é preciso isolamento ou bloqueio
+explícito.
+
+## Isolamento transacional no PostgreSQL
+
+O padrão do PostgreSQL é `READ COMMITTED`. Cada instrução enxerga os dados
+confirmados até o início **daquela instrução**; duas instruções na mesma
+transação podem ver estados diferentes.
+
+| Nível | Leitura suja | Leitura não repetível | Linha fantasma | Escrita fantasma (`write skew`) |
+| --- | --- | --- | --- | --- |
+| `READ UNCOMMITTED` | — | — | — | — |
+| `READ COMMITTED` (padrão) | evita | permite | permite | permite |
+| `REPEATABLE READ` | evita | evita | evita | permite |
+| `SERIALIZABLE` | evita | evita | evita | evita |
+
+Observações específicas do PostgreSQL:
+
+- `READ UNCOMMITTED` é aceito, mas tratado como `READ COMMITTED`;
+- `REPEATABLE READ` usa snapshot da transação e detecta conflito de atualização
+  (não falha silenciosamente como em outros bancos);
+- `SERIALIZABLE` usa predicate locks e pode abortar uma transação com erro de
+  serialização, exigindo retry — justamente o que esta aula decide **não** fazer
+  de forma cega.
+
+Mesmo em `SERIALIZABLE`, o bloqueio explícito continua útil porque ele torna a
+intenção visível no código e falha rápido, em vez de depender de abort no commit.
+O AL Sports não muda o nível de isolamento: ele usa o padrão e adquire
+`PESSIMISTIC_WRITE` nas operações que alteram saldo.
+
+## MVCC no PostgreSQL
+
+MVCC (*Multi-Version Concurrency Control*) mantém versões das tuplas em vez de
+substituí-las. Cada versão carrega metadados de transação (`xmin`, `xmax`), e
+cada transação consulta um *snapshot* para decidir qual versão é visível.
+
+Consequências práticas:
+
+1. **Leitores não bloqueiam escritores e escritores não bloqueiam leitores.**
+   Uma consulta ao saldo não impede que outra transação o altere.
+2. **A leitura enxerga um snapshot, não o estado mais recente.** É por isso que
+   `buscarEntidade` seguido de `retirarEstoque` pode operar sobre um saldo
+   defasado.
+3. **Versões antigas são removidas por `VACUUM`.** Transações longas mantêm
+   versões antigas vivas e aumentam o consumo de disco.
+4. **`FOR UPDATE` muda o comportamento.** Ao adquirir `PESSIMISTIC_WRITE`, a
+   transação bloqueia a linha e a segunda transação espera; quando a primeira
+   confirma, a segunda reavalia com o saldo atualizado.
+
+O `refresh` com `PESSIMISTIC_WRITE` usado no AL Sports existe exatamente para
+transformar o snapshot em leitura da versão mais recente **e** impedir que outra
+transação altere a mesma linha até o commit.
+
+## Locking otimista e pessimista
+
+| Aspecto | Otimista | Pessimista |
+| --- | --- | --- |
+| Ideia | "provavelmente não haverá conflito; detecto no fim" | "assumo conflito; bloqueio antes de alterar" |
+| Mecanismo típico | coluna `@Version`, `UPDATE ... WHERE versao = ?` | `SELECT ... FOR UPDATE` |
+| Quando falha | no commit, ao encontrar versão diferente | na aquisição do lock (espera) |
+| Custo | baixo quando conflito é raro | espera e retenção de lock |
+| Adequado para | edição de cadastro, poucos conflitos | saldo, estoque, sequência crítica |
+| Status no AL Sports | fora do escopo desta aula (sem `@Version`) | adotado em baixas e movimentações |
+
+### Decisão do curso
+
+Estoque é recurso escasso e conflito é esperado no fechamento de uma venda. Uma
+falha no commit com `@Version` obrigaria o cliente a repetir toda a operação;
+o bloqueio pessimista serializa a disputa e produz um resultado determinístico:
+uma venda confirma, a outra falha com saldo insuficiente. Por isso o marco usa
+`entityManager.refresh(produto, LockModeType.PESSIMISTIC_WRITE)`.
+
+## Deadlock e ordem de aquisição
+
+Um deadlock ocorre quando a transação A mantém o produto 1 e espera o produto
+2, enquanto a transação B mantém o produto 2 e espera o produto 1. O PostgreSQL
+detecta o ciclo no grafo de espera e aborta uma das transações.
+
+A defesa adotada aqui é **ordenação determinística**:
+
+```text
+itens da venda (ordem do cliente)
+        ↓ sorted(Comparator.comparing(item -> item.getProduto().getId()))
+produto 1 → produto 2 → produto 3
+        ↓
+todas as transações adquirem PESSIMISTIC_WRITE na mesma ordem
+```
+
+Se duas vendas contêm os mesmos produtos em ordens opostas, ambas começam pelo
+menor `id`. Uma espera a outra, mas não há ciclo. O teste
+`deveProcessarProdutosEmOrdemCrescenteSemDeadlock` registra esse comportamento.
+
+A ordenação elimina a causa evitável, mas não substitui o mecanismo do banco:
+deadlocks ainda podem surgir de outros recursos e exigem tratamento no cliente.
+O projeto não implementa retry automático — ver a seção "Fora do escopo".
+
+## Mapeamento teoria–prática
+
+| Conceito | Trecho do AL Sports |
+| --- | --- |
+| Atomicidade | `@Transactional` em `VendaService.finalizar` |
+| Isolamento padrão | PostgreSQL `READ COMMITTED`, sem alteração de nível |
+| MVCC / snapshot | `buscarEntidade` lê uma versão que pode estar defasada |
+| Lock pessimista | `entityManager.refresh(..., LockModeType.PESSIMISTIC_WRITE)` |
+| Ordem de aquisição | `sorted(Comparator.comparing(id do produto))` |
+| Regra de domínio | `Produto.retirarEstoque` rejeita saldo insuficiente |
+| Concorrência real | `Aula11ConcorrenciaTests`, sem `@Transactional` de classe |
+| Observação fora da transação | `JdbcTemplate` conferindo saldo e status |
+| Ausência de mudança de schema | `db.changelog-master.yaml` intacto |
 
 ## Implementação
 
@@ -167,6 +322,55 @@ Esta aula não implementa:
 - alterações de schema;
 - autenticação e autorização com Security/JWT;
 - processamento assíncrono por filas.
+
+## Checkpoints e pontos de quebra
+
+Cada checkpoint tem uma saída observável. Se ela não aparecer, pare e corrija
+antes de continuar.
+
+| Checkpoint | Ação | Evidência de que passou |
+| --- | --- | --- |
+| 1 — observar o código vulnerável | Rodar o cenário sem lock | Duas vendas de `4.000` com saldo `5.000` confirmam `8.000` |
+| 2 — injetar `EntityManager` | Adicionar a dependência no service | `entityManager` disponível no método transacionado |
+| 3 — ordenar, recarregar e bloquear | `sorted(...)` + `refresh(..., PESSIMISTIC_WRITE)` antes da validação | Uma venda confirma, a outra falha; saldo final `1.000` |
+| 4 — proteger entrada e saída manual | Mesmo lock em `receberEstoque`/`retirarEstoque` | Venda e retirada concorrentes não deixam saldo negativo |
+| 5 — testar sem transação de classe | Remover `@Transactional` do teste e usar `ExecutorService` | Transações independentes de fato; `Future` com timeout de 30 s |
+| 6 — verificar limpeza | Comparar contagens antes/depois da classe de teste | Nenhum resíduo de participantes, produtos ou categorias |
+
+O ponto de quebra mais importante é o 3. Sem o `refresh` antes da validação, a
+checagem de saldo usa o snapshot antigo; sem a ordenação, o cenário com produtos
+em ordens opostas pode deadlockar.
+
+## Diagnóstico orientado por evidências
+
+| Sintoma | Causa provável | Como confirmar |
+| --- | --- | --- |
+| Duas vendas confirmadas acima do saldo | lock ausente ou adquirido depois da leitura | revisar `finalizar` linha a linha |
+| Saldo negativo | `retirarEstoque` chamado fora da transação | verificar `@Transactional` no service |
+| Venda parcialmente baixada | baixa fora da transação da venda | checar se o método é o `finalizar` transacionado |
+| Deadlock entre duas vendas | itens não ordenados por `produto.id` | comparar ordem dos locks nos logs |
+| Teste concorrente "passa" sempre | `@Transactional` na classe de teste | conferir anotações da classe de teste |
+| Resíduos no banco após a suíte | limpeza fora do bloco `finally` | comparar contagens antes/depois |
+| Erro de lock em banco não PostgreSQL | dialeto ou configuração diferente | confirmar PostgreSQL 16 e perfil `test` |
+
+Consultas úteis (fora das transações dos serviços):
+
+```sql
+SELECT id, quantidade, ativo FROM produto WHERE id = ?;
+SELECT id, status FROM venda WHERE id IN (?, ?);
+SELECT pid, state, wait_event_type, wait_event, query
+FROM pg_stat_activity WHERE datname = 'alsports_test';
+```
+
+## Questões de revisão
+
+1. Por que atomicidade não resolve a condição de corrida?
+2. O que muda entre `READ COMMITTED` e `REPEATABLE READ` no PostgreSQL?
+3. Por que leitura e escrita não se bloqueiam com MVCC?
+4. O que `PESSIMISTIC_WRITE` acrescenta ao `refresh`?
+5. Por que ordenar por `produto.id` antes de adquirir os locks?
+6. Por que o teste de concorrência não pode ter `@Transactional` de classe?
+7. Por que não foi criada nenhuma migration nesta aula?
 
 ## Resumo
 

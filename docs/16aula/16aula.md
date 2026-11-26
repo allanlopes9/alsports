@@ -15,6 +15,70 @@ worktree `alsports-aula16`, branch `aula-16`, a partir do commit base
 
 ---
 
+## Problema orientador
+
+Um access JWT *stateless* resolve a autenticação, mas cria um problema de
+política: se ele durar pouco, o usuário precisa digitar a senha o tempo todo;
+se durar muito, um token roubado serve por muito tempo. Como renovar a sessão
+sem transformar o access token em credencial permanente — e sem consultar o
+banco em cada requisição de negócio?
+
+A resposta adotada é separar dois artefatos: um access token de vida curta e um
+refresh token opaco, de uso único, com estado mínimo no servidor e rotação a
+cada renovação.
+
+## Escopo e limite da entrega
+
+**Entra no escopo:** emissão do par no login, renovação, inatividade e limite
+absoluto, famílias, rotação, detecção de reutilização, logout local e global,
+concorrência real, migração Liquibase, configuração tipada, contratos HTTP,
+OpenAPI, Postman e testes.
+
+**Fora do escopo:** denylist de access tokens, introspecção a cada requisição,
+cliente web ou mobile próprio, `localStorage`, cookies HTTP-only, SSO e
+alteração das regras de autorização por perfis definidas nas aulas anteriores.
+
+O limite é consciente: o Resource Server continua validando apenas a assinatura
+e as claims do JWT. O logout impede novas renovações, não invalida um access
+token já emitido.
+
+## Pré-requisitos e marco inicial
+
+- Aulas 12 a 14 concluídas: Security, JWT HS256, perfis e conversor de
+  autoridades.
+- Aula 15 concluída: baseline com 40 changeSets e entidade `ContaAcesso`.
+- PostgreSQL 16 com `alsports_test` disponível e `DB_TEST_PASSWORD` no ambiente.
+- Compreensão de `@Transactional`, `@Lock(PESSIMISTIC_WRITE)` e `Clock`.
+
+## Resultados de aprendizagem
+
+Ao concluir a aula, você deve ser capaz de:
+
+- justificar a separação entre access token *stateless* e refresh token com estado;
+- explicar por que refresh token opaco reduz superfície de informação;
+- explicar por que o servidor guarda somente hash do refresh token;
+- distinguir inatividade, expiração absoluta e validade do access token;
+- descrever família, rotação e revogação por reutilização;
+- implementar consulta bloqueante e `noRollbackFor` para persistir a revogação;
+- versionar o schema sem `ddl-auto=update`;
+- validar o ciclo com testes de domínio, API e concorrência.
+
+## Mapeamento teoria–prática
+
+| Conceito | Onde aparece no AL Sports |
+| --- | --- |
+| Access *stateless* | `TokenService`, HS256, validação no filtro do Security |
+| Refresh opaco | 32 bytes aleatórios em Base64URL sem padding |
+| Armazenamento seguro | apenas SHA-256 em hexadecimal em `token_hash` |
+| Família | `familiaId` (UUID) preservado nas rotações |
+| Rotação | geração atual marcada como utilizada + novo hash |
+| Detecção de reutilização | revogação de todas as gerações ativas, motivo `REUTILIZACAO` |
+| Tempo controlado | `Clock` injetado, sem `sleep` nos testes |
+| Persistência | `009-sessoes-refresh-token.yaml`, 3 changeSets |
+| Configuração | `RefreshTokenProperties`, prefixo `app.security.refresh-token` |
+| Concorrência | `@Lock(PESSIMISTIC_WRITE)` em `buscarPorHashParaAtualizacao` |
+| Evidência | 396 testes ao final, BUILD SUCCESS no `clean verify` |
+
 ## Access token versus refresh token
 
 | Aspecto | Access token | Refresh token |
@@ -49,6 +113,55 @@ seja `EXPIRACAO_ABSOLUTA` quando ambas as condições coincidirem.
 
 ---
 
+## Artigo 1 — por que o refresh token é opaco
+
+Um JWT é legível por qualquer pessoa que o possua: payload é apenas Base64URL.
+Isso é útil para o access token, cujas claims (`sub`, `perfis`, `sid`) precisam
+ser lidas pelo Resource Server sem consulta externa. Para o refresh token, a
+mesma propriedade é uma desvantagem: ele expõe identificadores, horários e a
+estrutura interna da sessão a quem intercepte o tráfego.
+
+Um token opaco não carrega significado. Quem o vê obtém apenas uma sequência
+aleatória; a interpretação exige uma consulta ao servidor. No AL Sports, o valor
+é gerado com `SecureRandom` (32 bytes) e codificado em Base64URL sem padding.
+Como não há dados legíveis, não há claim para falsificar: o atacante precisa
+roubar o valor integral, e a rotação limita o tempo de uso desse valor.
+
+### Stateless e stateful na prática
+
+| | Access token | Refresh token |
+| --- | --- | --- |
+| Validação | assinatura + claims, local | hash no banco, com lock |
+| Consulta ao banco por requisição | não | apenas em `/refresh` e `/logout` |
+| Estado no servidor | nenhum | geração atual + histórico da família |
+| Impacto de vazamento | válido até `exp` | detectado na reapresentação |
+
+O desenho híbrido mantém as rotas de negócio rápidas e concentra o estado
+apenas nos eventos de renovação.
+
+## Artigo 2 — por que armazenar somente o hash
+
+Se o banco for lido por um administrador, por um backup ou por uma injeção de
+SQL, ele não deve conter tokens utilizáveis. Por isso a coluna é `token_hash`,
+não `token`. O valor opaco aparece somente na resposta do login/refresh e é
+reenviado no corpo da próxima requisição.
+
+### Hash de token não é hash de senha
+
+Senha é escolhida pelo usuário, tem baixa entropia e precisa de um hash
+deliberadamente caro (BCrypt) para resistir a força bruta offline. Refresh token
+é aleatório, de 256 bits, e não pode ser adivinhado; um SHA-256 determinístico é
+suficiente e desejável porque a renovação precisa localizar a geração pelo hash
+em uma consulta indexada.
+
+Usar BCrypt aqui tornaria a busca por hash impossível sem comparar todos os
+registros. Usar SHA-256 em senha seria inaceitável. São mecanismos distintos
+para ameaças distintas — o documento registra essa separação explicitamente.
+
+O histórico de gerações já utilizadas é mantido: ele é o que permite detectar
+reutilização. Apagar essas linhas eliminaria a capacidade de revogar a família
+quando um token antigo voltar a ser apresentado.
+
 ## Geração e armazenamento seguro
 
 - `SecureRandom` gera **32 bytes** (256 bits) por refresh token.
@@ -62,6 +175,45 @@ seja `EXPIRACAO_ABSOLUTA` quando ambas as condições coincidirem.
   mecanismos distintos.
 
 ---
+
+## Artigo 3 — família, rotação e detecção de reutilização
+
+Uma **família** é a unidade lógica de uma sessão. Ela nasce no login com um
+`familiaId` aleatório e permanece a mesma em todas as renovações. Cada renovação
+cria uma nova **geração** com seu próprio hash e marca a geração anterior como
+utilizada.
+
+```text
+login        geração 1  (hash h1)  ──┐
+refresh  →   geração 2  (hash h2)  ──┤ mesma família, mesmo expiraEm
+refresh  →   geração 3  (hash h3)  ──┘
+```
+
+Três propriedades tornam isso útil:
+
+1. **Uso único.** Apresentar `h1` depois de `h2` não é um erro qualquer: é um
+   sinal de que alguém pode ter copiado o token antigo.
+2. **Detecção conservadora.** A reapresentação revoga **todas** as gerações
+   ativas, inclusive `h3`. Isso pode encerrar a sessão de um cliente legítimo
+   que repetiu uma chamada, mas evita deixar um sucessor possivelmente
+   comprometido vivo.
+3. **Limite absoluto estável.** `expiraEm` é herdado da família e nunca é
+   deslocado pela rotação. Sem isso, renovações sucessivas criariam uma sessão
+   teoricamente infinita.
+
+A resposta de erro é sempre a mesma mensagem genérica, sem indicar se o motivo
+foi reutilização, revogação, expiração ou conta inativa. A distinção existe no
+banco (`motivoRevogacao`) para auditoria, não na resposta HTTP.
+
+### Por que `noRollbackFor` é decisivo
+
+A renovação lança `RefreshTokenInvalidoException` quando detecta reutilização.
+Por padrão, o Spring faria rollback e a revogação da família seria perdida — o
+atacante poderia tentar de novo. Com
+`@Transactional(noRollbackFor = RefreshTokenInvalidoException.class)`, a
+revogação é confirmada no PostgreSQL mesmo com resposta 401. O teste
+`c10_revogacaoDevePersistirMesmoComResposta401` consulta o banco para provar o
+efeito; conferir apenas o status HTTP não seria evidência suficiente.
 
 ## Família, rotação e reutilização
 
@@ -103,6 +255,31 @@ reutilização posterior.
 
 ---
 
+## Artigo 4 — versionando o banco sem `ddl-auto=update`
+
+O `ddl-auto=update` do Hibernate altera o schema implicitamente, sem histórico
+revisável, sem rollback e com comportamento diferente entre ambientes. Para uma
+tabela que guarda estado de autenticação, isso é inaceitável: um índice ausente
+em produção pode transformar a renovação em varredura completa e um campo
+criado com tipo errado pode quebrar comparações de expiração.
+
+O AL Sports usa Liquibase. A migration `009-sessoes-refresh-token.yaml` é
+incluída no mestre depois de `008-contas-acesso.yaml`, respeitando a ordem de
+execução. Os três changeSets são: criação da tabela com `TIMESTAMP WITH TIME
+ZONE`, FK com `CASCADE` e índices, e constraints de unicidade e domínio.
+
+### Checkpoint 1 — migração
+
+Antes de seguir para o serviço, confirme:
+
+- `SELECT * FROM databasechangelog WHERE id LIKE '009-%'` retorna 3 linhas;
+- `sessao_refresh_token` existe com `token_hash UNIQUE`;
+- índices por `familia_id`, `conta_id` e `token_hash` existem;
+- os checks de `expira_em > criada_em` e de `motivo_revogacao` estão ativos;
+- a baseline de 40 changeSets passou a 43.
+
+Se qualquer item faltar, pare: o código de renovação depende dessas garantias.
+
 ## Migration
 
 `009-sessoes-refresh-token.yaml`, incluída no changelog mestre após
@@ -118,6 +295,23 @@ O material oficial cita 36 changeSets em outro histórico de migrations; o
 número real do AL Sports prevalece, sem forçar valores artificiais.
 
 ---
+
+## Artigo 5 — configuração tipada e validada
+
+Durações espalhadas como números no código não podem ser alteradas por ambiente
+nem validadas no startup. O projeto usa `RefreshTokenProperties` com
+`@ConfigurationProperties(prefix = "app.security.refresh-token")` e validação
+bean: `idleTimeout` positivo e `absoluteExpiration` positivo e maior que
+`idleTimeout`.
+
+As duas variáveis de ambiente (`REFRESH_TOKEN_IDLE_TIMEOUT` e
+`REFRESH_TOKEN_ABSOLUTE_EXPIRATION`) foram acrescentadas ao `.env.example` como
+valores **não secretos**. O `.env` original não foi lido nem alterado, e nenhum
+segredo é exibido em logs ou documentação.
+
+O formato é ISO-8601 de duração (`PT30M`, `PT8H`), coerente com o `exp` do JWT.
+`RefreshTokenPropertiesTest` cobre as três fronteiras: duração zero, duração
+negativa e absoluta menor ou igual à de inatividade.
 
 ## Configurações tipadas
 
@@ -146,6 +340,24 @@ simultâneas e nenhum mock: o resultado observado é **uma renovação 200 e uma
 utilizada.
 
 ---
+
+## Artigo 6 — consulta bloqueante e transação que confirma a revogação
+
+Duas renovações simultâneas com o mesmo refresh token não podem gerar dois
+sucessores válidos. O repository usa `@Lock(LockModeType.PESSIMISTIC_WRITE)` em
+`buscarPorHashParaAtualizacao`, com `join fetch` de `conta` e `pessoa`. O lock
+serializa o uso da geração; a primeira requisição a marca como utilizada e emite
+o sucessor, a segunda encontra `utilizadaEm` preenchido e revoga a família.
+
+O `join fetch` evita `LazyInitializationException` durante a validação de conta
+ e pessoa fora do escopo original da consulta. O comportamento é medido com
+ PostgreSQL real: `CicloTokenConcorrenciaTest` usa duas requisições MockMvc
+ simultâneas, sem mocks e sem `@Transactional` de classe; o resultado observado
+ é **uma renovação 200 e uma 401**, com dois registros na família e exatamente
+ uma geração marcada como utilizada.
+
+A transação precisa ainda sobreviver à exceção de negócio, como explicado no
+Artigo 3.
 
 ## Claim `sid`
 
@@ -243,6 +455,80 @@ logout global. Nenhuma senha pessoal ou token real está na coleção.
   enumeração; isso impede o cliente de distinguir sessão já encerrada.
 
 ---
+
+## Diagramas de sequência em texto
+
+### Login
+
+```text
+Cliente -> /login: {login, senha}
+Security -> TokenService: emitir(auth, sid = familiaId)
+Service -> SessaoRefreshToken: nova(hash, familia, expiraEm)
+Banco <- INSERT sessao_refresh_token
+Cliente <- 200: accessToken + refreshToken (opaco)
+```
+
+### Renovação normal
+
+```text
+Cliente -> /refresh: {refreshToken}
+Service -> Repository: buscarPorHashParaAtualizacao (PESSIMISTIC_WRITE)
+Service: valida revogação, uso prévio, absoluta, inatividade e conta
+Service -> Sessao: marcarUtilizada()
+Service -> Sessao: nova(hash do sucessor, mesma família)
+Service -> TokenService: emitir(auth, mesmo sid)
+Cliente <- 200: novo par de tokens
+```
+
+### Reutilização
+
+```text
+Cliente -> /refresh: token de geração anterior
+Service: utilizaEm != null -> REUTILIZACAO
+Service -> todas as gerações ativas: revogar(REUTILIZACAO)
+Service -> lança RefreshTokenInvalidoException
+Transação: noRollbackFor -> revogação confirmada
+Cliente <- 401: mensagem genérica
+```
+
+### Logout local e global
+
+```text
+/local:  marca apenas a geração informada como LOGOUT -> 204 sempre
+/todos: exige Bearer, revoga todas as famílias da conta -> 204
+```
+
+## Checkpoints e pontos de quebra
+
+| Ponto | Entrega observável | Como verificar |
+| --- | --- | --- |
+| A — modelo e migração | Entidade + 3 changeSets aplicados | 43 linhas em `databasechangelog`, tabela e índices presentes |
+| B — propriedades e repository | Durações validadas e consulta bloqueante | `RefreshTokenPropertiesTest` passa; `@Lock` presente |
+| C — emissão e renovação | Login e `/refresh` devolvem o par | `CicloTokenApiTest` cobre os cenários com relógio controlado |
+| D — logout e API | Logout local/global e 401 genérico | Coleção Postman com 12 requests, sem segredos |
+| E — evidências | Suíte e portão de cobertura | 396 testes, `clean verify` BUILD SUCCESS |
+
+O ponto de quebra mais frágil é o C: se a revogação por reutilização entrar com
+rollback, os testes HTTP passam, mas o atacante continua com família ativa no
+banco. Por isso o teste `c10` consulta o banco diretamente.
+
+## Questões de revisão
+
+1. Por que o refresh token é opaco e o access token é legível?
+2. Por que SHA-256 é adequado para token e não para senha?
+3. O que acontece se o `expiraEm` for deslocado a cada rotação?
+4. Por que a detecção de reutilização revoga a família inteira?
+5. O que muda se a exceção de refresh causar rollback?
+6. Por que o logout não invalida o access token já emitido?
+7. Como o teste de concorrência prova que não há dois sucessores válidos?
+
+## Transferência para o projeto temático
+
+Ao adaptar o material, troque apenas o domínio e os nomes de negócio; mantenha
+as garantias: token opaco, hash no banco, família com limite absoluto fixo, uso
+único, revogação conservadora e resposta de erro genérica. Não substitua essas
+decisões por um campo booleano "logado" na entidade do usuário — isso perde o
+histórico necessário para detectar reutilização.
 
 ## Comandos
 
