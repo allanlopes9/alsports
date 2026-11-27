@@ -137,7 +137,55 @@
                      {
                          "key":  "contaDescartavelSenha",
                          "value":  ""
-                     }
+                     },
+      {
+        "key":  "produtoExclusaoId",
+        "value":  "",
+        "type":  "default",
+        "enabled":  true
+      },
+      {
+        "key":  "tokenOperadorBootstrap",
+        "value":  "",
+        "type":  "default",
+        "enabled":  true
+      },
+      {
+        "key":  "novaSenhaAula12",
+        "value":  "",
+        "type":  "default",
+        "enabled":  true
+      },
+      {
+        "key":  "tokenOperadorAula14",
+        "value":  "",
+        "type":  "default",
+        "enabled":  true
+      },
+      {
+        "key":  "tokenOperadorAula16",
+        "value":  "",
+        "type":  "default",
+        "enabled":  true
+      },
+      {
+        "key":  "tentativasBloqueio",
+        "value":  "0",
+        "type":  "default",
+        "enabled":  true
+      },
+      {
+        "key":  "cpfAlterado",
+        "value":  "",
+        "type":  "default",
+        "enabled":  true
+      },
+      {
+        "key":  "emailAlterado",
+        "value":  "",
+        "type":  "default",
+        "enabled":  true
+      }
                  ],
     "item":  [
                  {
@@ -1003,55 +1051,6 @@
                                                   }
                                   },
                                   {
-                                      "name":  "Alterar status do produto",
-                                      "event":  [
-                                                    {
-                                                        "listen":  "test",
-                                                        "script":  {
-                                                                       "exec":  [
-                                                                                    "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
-                                                                                ],
-                                                                       "type":  "text/javascript"
-                                                                   }
-                                                    }
-                                                ],
-                                      "request":  {
-                                                      "method":  "PUT",
-                                                      "header":  [
-                                                                     {
-                                                                         "key":  "Content-Type",
-                                                                         "value":  "application/json"
-                                                                     }
-                                                                 ],
-                                                      "body":  {
-                                                                   "mode":  "raw",
-                                                                   "raw":  "{\"status\":\"INATIVO\"}"
-                                                               },
-                                                      "url":  {
-                                                                  "raw":  "{{baseUrl}}/api/produtos/{{produtoId}}/status",
-                                                                  "host":  [
-                                                                               "{{baseUrl}}"
-                                                                           ],
-                                                                  "path":  [
-                                                                               "api",
-                                                                               "produtos",
-                                                                               "{{produtoId}}",
-                                                                               "status"
-                                                                           ]
-                                                              },
-                                                      "auth":  {
-                                                                   "type":  "bearer",
-                                                                   "bearer":  [
-                                                                                  {
-                                                                                      "key":  "token",
-                                                                                      "value":  "{{accessToken}}",
-                                                                                      "type":  "string"
-                                                                                  }
-                                                                              ]
-                                                               }
-                                                  }
-                                  },
-                                  {
                                       "name":  "12 - Excluir produto",
                                       "event":  [
                                                     {
@@ -1068,6 +1067,37 @@
                                                                                 ],
                                                                        "type":  "text/javascript"
                                                                    }
+                                                    },
+                                                    {
+                                                      "listen":  "prerequest",
+                                                      "script":  {
+                                                        "type":  "text/javascript",
+                                                        "exec":  [
+                                                          "var codigo = \"POSTMAN-EXCLUSAO-\" + Date.now();",
+                                                          "var produto = {",
+                                                          "    codigoBarras: codigo,",
+                                                          "    nome: \"Produto descartavel para exclusao\",",
+                                                          "    quantidade: 1,",
+                                                          "    estoqueMinimo: 0,",
+                                                          "    preco: 10.00,",
+                                                          "    dataCadastro: \"2026-09-07\",",
+                                                          "    ativo: true,",
+                                                          "    unidadeMedida: \"UN\",",
+                                                          "    categoriaId: Number(pm.variables.get(\"categoriaId\")),",
+                                                          "    fornecedorId: Number(pm.variables.get(\"fornecedorId\"))",
+                                                          "};",
+                                                          "pm.sendRequest({",
+                                                          "    url: pm.variables.get(\"baseUrl\") + \"/api/produtos\",",
+                                                          "    method: \"POST\",",
+                                                          "    header: { \"Content-Type\": \"application/json\", \"Authorization\": \"Bearer \" + pm.variables.get(\"accessToken\") },",
+                                                          "    body: { mode: \"raw\", raw: JSON.stringify(produto) }",
+                                                          "}, function (err, res) {",
+                                                          "    if (!err && res.code === 201) {",
+                                                          "        pm.collectionVariables.set(\"produtoExclusaoId\", res.json().id);",
+                                                          "    }",
+                                                          "});"
+                                                        ]
+                                                      }
                                                     }
                                                 ],
                                       "request":  {
@@ -1076,14 +1106,14 @@
 
                                                                  ],
                                                       "url":  {
-                                                                  "raw":  "{{baseUrl}}/api/produtos/{{produtoId}}",
+                                                                  "raw":  "{{baseUrl}}/api/produtos/{{produtoExclusaoId}}",
                                                                   "host":  [
                                                                                "{{baseUrl}}"
                                                                            ],
                                                                   "path":  [
                                                                                "api",
                                                                                "produtos",
-                                                                               "{{produtoId}}"
+                                                                               "{{produtoExclusaoId}}"
                                                                            ]
                                                               }
                                                   }
@@ -1980,6 +2010,55 @@
                                                   }
                                   },
                                   {
+                                      "name":  "Alterar status do produto",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "PUT",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\"status\":\"INATIVO\"}"
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/produtos/{{produtoId}}/status",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "produtos",
+                                                                               "{{produtoId}}",
+                                                                               "status"
+                                                                           ]
+                                                              },
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{accessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  }
+                                  },
+                                  {
                                       "name":  "Listar pessoas",
                                       "event":  [
                                                     {
@@ -2071,6 +2150,25 @@
                                                                                 ],
                                                                        "type":  "text/javascript"
                                                                    }
+                                                    },
+                                                    {
+                                                      "listen":  "prerequest",
+                                                      "script":  {
+                                                        "type":  "text/javascript",
+                                                        "exec":  [
+                                                          "function digito(base, peso) {",
+                                                          "    var soma = 0;",
+                                                          "    for (var i = 0; i < base.length; i++) soma += parseInt(base.charAt(i), 10) * (peso - i);",
+                                                          "    var resto = soma % 11;",
+                                                          "    return resto < 2 ? 0 : 11 - resto;",
+                                                          "}",
+                                                          "var base = String(Math.floor(Math.random() * 900000000) + 100000000);",
+                                                          "var d1 = digito(base, 10);",
+                                                          "var d2 = digito(base + d1, 11);",
+                                                          "pm.collectionVariables.set(\"cpfAlterado\", base + d1 + d2);",
+                                                          "pm.collectionVariables.set(\"emailAlterado\", \"alterada.\" + Date.now() + \"@example.com\");"
+                                                        ]
+                                                      }
                                                     }
                                                 ],
                                       "request":  {
@@ -2083,7 +2181,7 @@
                                                                  ],
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\"nome\":\"Ana Souza Atualizada\",\"email\":\"{{emailGerado}}\",\"cpf\":\"{{cpfGerado}}\"}"
+                                                                   "raw":  "{\"nome\":\"Ana Souza Atualizada\",\"email\":\"{{emailAlterado}}\",\"cpf\":\"{{cpfAlterado}}\"}"
                                                                },
                                                       "url":  {
                                                                   "raw":  "{{baseUrl}}/api/pessoas/{{pessoaClienteId}}",
@@ -2759,14 +2857,48 @@
                                                                                     "    pm.response.to.have.status(204);",
                                                                                     "});",
                                                                                     "pm.test(\"Atualize authPassword com o valor de novaSenha\", function () {",
-                                                                                    "    pm.expect(pm.collectionVariables.get(\"novaSenha\")).to.not.be.empty;",
-                                                                                    "});"
+                                                                                    "    pm.expect(pm.collectionVariables.get(\"novaSenhaAula12\")).to.not.be.empty;",
+                                                                                    "});",
+                                                                         "var nova = pm.collectionVariables.get(\"novaSenhaAula12\");",
+                                                                         "pm.collectionVariables.set(\"authPassword\", nova);",
+                                                                         "if (pm.environment) pm.environment.set(\"authPassword\", nova);"
                                                                                 ]
                                                                    }
+                                                    },
+                                                    {
+                                                      "listen":  "prerequest",
+                                                      "script":  {
+                                                        "type":  "text/javascript",
+                                                        "exec":  [
+                                                          "var atual = pm.variables.get(\"authPassword\");",
+                                                          "var nova = atual + \"-v2\";",
+                                                          "pm.collectionVariables.set(\"novaSenhaAula12\", nova);",
+                                                          "pm.sendRequest({",
+                                                          "    url: pm.variables.get(\"baseUrl\") + \"/api/autenticacao/login\",",
+                                                          "    method: \"POST\",",
+                                                          "    header: { \"Content-Type\": \"application/json\" },",
+                                                          "    body: { mode: \"raw\", raw: JSON.stringify({ login: pm.variables.get(\"authLogin\"), senha: atual }) }",
+                                                          "}, function (err, res) {",
+                                                          "    if (!err && res.code === 200) {",
+                                                          "        pm.collectionVariables.set(\"tokenOperadorBootstrap\", res.json().accessToken);",
+                                                          "    }",
+                                                          "});"
+                                                        ]
+                                                      }
                                                     }
                                                 ],
                                       "request":  {
                                                       "method":  "PUT",
+                                                      "auth":  {
+                                                        "type":  "bearer",
+                                                        "bearer":  [
+                                                          {
+                                                            "key":  "token",
+                                                            "value":  "{{tokenOperadorBootstrap}}",
+                                                            "type":  "string"
+                                                          }
+                                                        ]
+                                                      },
                                                       "header":  [
                                                                      {
                                                                          "key":  "Content-Type",
@@ -2775,7 +2907,7 @@
                                                                  ],
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\"senhaAtual\":\"{{authPassword}}\",\"novaSenha\":\"{{novaSenha}}\"}"
+                                                                   "raw":  "{\"senhaAtual\":\"{{authPassword}}\",\"novaSenha\":\"{{novaSenhaAula12}}\"}"
                                                                },
                                                       "url":  {
                                                                   "raw":  "{{baseUrl}}/api/contas-acesso/me/senha",
@@ -3827,7 +3959,8 @@
                                                                                     "});",
                                                                                     "if (pm.response.code === 200) {",
                                                                                     "    pm.collectionVariables.set(\"accessToken\", pm.response.json().accessToken);",
-                                                                                    "}"
+                                                                                    "}",
+                                                                         "pm.collectionVariables.set(\"tokenOperadorAula14\", pm.response.json().accessToken);"
                                                                                 ]
                                                                    }
                                                     }
@@ -3905,7 +4038,7 @@
                                                                    "bearer":  [
                                                                                   {
                                                                                       "key":  "token",
-                                                                                      "value":  "{{accessToken}}",
+                                                                                      "value":  "{{tokenOperadorAula14}}",
                                                                                       "type":  "string"
                                                                                   }
                                                                               ]
@@ -3948,7 +4081,7 @@
                                                                    "bearer":  [
                                                                                   {
                                                                                       "key":  "token",
-                                                                                      "value":  "{{accessToken}}",
+                                                                                      "value":  "{{tokenOperadorAula14}}",
                                                                                       "type":  "string"
                                                                                   }
                                                                               ]
@@ -4238,7 +4371,8 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "var data = pm.response.json();\nif (data.accessToken) pm.collectionVariables.set(\"accessToken\", data.accessToken);\nif (data.refreshToken) pm.collectionVariables.set(\"refreshToken\", data.refreshToken);\nif (data.refreshTokenExpiresAt) pm.collectionVariables.set(\"refreshTokenExpiresAt\", data.refreshTokenExpiresAt);"
+                                                                                    "var data = pm.response.json();\nif (data.accessToken) pm.collectionVariables.set(\"accessToken\", data.accessToken);\nif (data.refreshToken) pm.collectionVariables.set(\"refreshToken\", data.refreshToken);\nif (data.refreshTokenExpiresAt) pm.collectionVariables.set(\"refreshTokenExpiresAt\", data.refreshTokenExpiresAt);",
+                                                                         "pm.collectionVariables.set(\"tokenOperadorAula16\", pm.response.json().accessToken);"
                                                                                 ]
                                                                    }
                                                     }
@@ -4313,7 +4447,7 @@
                                                                    "bearer":  [
                                                                                   {
                                                                                       "key":  "token",
-                                                                                      "value":  "{{accessToken}}",
+                                                                                      "value":  "{{tokenOperadorAula16}}",
                                                                                       "type":  "string"
                                                                                   }
                                                                               ]
@@ -4658,7 +4792,8 @@
                                          "exec": [
                                              "pm.test(\"401\", function () { pm.response.to.have.status(401); });",
                                              "pm.test(\"Mensagem generica\", function () { pm.expect(pm.response.json().message).to.eql(\"Login ou senha inválidos\"); });",
-                                             "pm.test(\"Sem vazamento de credenciais\", function () {\r\n    var texto = pm.response.text();\r\n    pm.expect(texto).to.not.include(pm.collectionVariables.get(\"senhaErrada\"));\r\n    pm.expect(texto).to.not.include(\"accessToken\");\r\n    pm.expect(texto).to.not.include(\"refreshToken\");\r\n});"
+                                             "pm.test(\"Sem vazamento de credenciais\", function () {\r\n    var texto = pm.response.text();\r\n    pm.expect(texto).to.not.include(pm.collectionVariables.get(\"senhaErrada\"));\r\n    pm.expect(texto).to.not.include(\"accessToken\");\r\n    pm.expect(texto).to.not.include(\"refreshToken\");\r\n});",
+                                           "pm.collectionVariables.set(\"tentativasBloqueio\", \"0\");"
                                          ]
                                      }
                                  }
@@ -4706,7 +4841,14 @@
                                          "exec": [
                                              "pm.test(\"401\", function () { pm.response.to.have.status(401); });",
                                              "pm.test(\"Mensagem generica\", function () { pm.expect(pm.response.json().message).to.eql(\"Login ou senha inválidos\"); });",
-                                             "pm.test(\"Sem vazamento de credenciais\", function () {\r\n    var texto = pm.response.text();\r\n    pm.expect(texto).to.not.include(pm.collectionVariables.get(\"senhaErrada\"));\r\n    pm.expect(texto).to.not.include(\"accessToken\");\r\n    pm.expect(texto).to.not.include(\"refreshToken\");\r\n});"
+                                             "pm.test(\"Sem vazamento de credenciais\", function () {\r\n    var texto = pm.response.text();\r\n    pm.expect(texto).to.not.include(pm.collectionVariables.get(\"senhaErrada\"));\r\n    pm.expect(texto).to.not.include(\"accessToken\");\r\n    pm.expect(texto).to.not.include(\"refreshToken\");\r\n});",
+                                           "var n = parseInt(pm.collectionVariables.get(\"tentativasBloqueio\") || \"0\", 10) + 1;",
+                                           "pm.collectionVariables.set(\"tentativasBloqueio\", n);",
+                                           "if (n < 5) {",
+                                           "    postman.setNextRequest(\"02 - Falha de senha - envie 5 vezes\");",
+                                           "} else {",
+                                           "    postman.setNextRequest(\"03 - Senha correta durante bloqueio - 401\");",
+                                           "}"
                                          ]
                                      }
                                  }
@@ -4891,7 +5033,7 @@
                                      "bearer": [
                                          {
                                              "key": "token",
-                                             "value": "{{accessToken}}",
+                                             "value":  "{{tokenOperadorAula16}}",
                                              "type": "string"
                                          }
                                      ]
