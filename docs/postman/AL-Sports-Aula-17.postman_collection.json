@@ -1057,6 +1057,11 @@
                                                         "listen":  "test",
                                                         "script":  {
                                                                        "exec":  [
+                                                                                    "pm.test(\"Produto descartavel criado no setup\", function () {",
+                                                                                    "    var id = pm.collectionVariables.get(\"produtoExclusaoId\");",
+                                                                                    "    pm.expect(String(id)).to.not.be.empty;",
+                                                                                    "    pm.expect(String(id)).to.not.eql(\"FALHA_SETUP\");",
+                                                                                    "});",
                                                                                     "pm.test(\"Exclusão deve retornar 204\", function () {",
                                                                                     "    pm.response.to.have.status(204);",
                                                                                     "});",
@@ -1073,6 +1078,7 @@
                                                       "script":  {
                                                         "type":  "text/javascript",
                                                         "exec":  [
+                                                          "pm.collectionVariables.set(\"produtoExclusaoId\", \"FALHA_SETUP\");",
                                                           "var codigo = \"POSTMAN-EXCLUSAO-\" + Date.now();",
                                                           "var produto = {",
                                                           "    codigoBarras: codigo,",
@@ -1092,8 +1098,10 @@
                                                           "    header: { \"Content-Type\": \"application/json\", \"Authorization\": \"Bearer \" + pm.variables.get(\"accessToken\") },",
                                                           "    body: { mode: \"raw\", raw: JSON.stringify(produto) }",
                                                           "}, function (err, res) {",
-                                                          "    if (!err && res.code === 201) {",
+                                                          "    if (!err && res.code === 201 && res.json().id) {",
                                                           "        pm.collectionVariables.set(\"produtoExclusaoId\", res.json().id);",
+                                                          "    } else {",
+                                                          "        pm.collectionVariables.set(\"produtoExclusaoId\", \"FALHA_SETUP\");",
                                                           "    }",
                                                           "});"
                                                         ]
@@ -2856,12 +2864,18 @@
                                                                                     "pm.test(\"Senha alterada com 204\", function () {",
                                                                                     "    pm.response.to.have.status(204);",
                                                                                     "});",
-                                                                                    "pm.test(\"Atualize authPassword com o valor de novaSenha\", function () {",
+                                                                                    "pm.test(\"Login bootstrap do operador ok\", function () {",
+                                                                                    "    pm.expect(pm.collectionVariables.get(\"tokenOperadorBootstrap\")).to.not.be.empty;",
+                                                                                    "    pm.expect(pm.collectionVariables.get(\"tokenOperadorBootstrap\")).to.not.eql(\"FALHA_LOGIN_BOOTSTRAP\");",
+                                                                                    "});",
+                                                                                    "pm.test(\"Atualize authPassword com o valor de novaSenhaAula12\", function () {",
                                                                                     "    pm.expect(pm.collectionVariables.get(\"novaSenhaAula12\")).to.not.be.empty;",
                                                                                     "});",
                                                                          "var nova = pm.collectionVariables.get(\"novaSenhaAula12\");",
-                                                                         "pm.collectionVariables.set(\"authPassword\", nova);",
-                                                                         "if (pm.environment) pm.environment.set(\"authPassword\", nova);"
+                                                                         "if (pm.response.code === 204 && nova) {",
+                                                                         "    pm.collectionVariables.set(\"authPassword\", nova);",
+                                                                         "    if (pm.environment) pm.environment.set(\"authPassword\", nova);",
+                                                                         "}"
                                                                                 ]
                                                                    }
                                                     },
@@ -2870,8 +2884,9 @@
                                                       "script":  {
                                                         "type":  "text/javascript",
                                                         "exec":  [
+                                                          "pm.collectionVariables.set(\"tokenOperadorBootstrap\", \"\");",
                                                           "var atual = pm.variables.get(\"authPassword\");",
-                                                          "var nova = atual + \"-v2\";",
+                                                          "var nova = \"AltOp-\" + Date.now().toString(36) + \"-\" + Math.floor(Math.random() * 100000).toString(36);",
                                                           "pm.collectionVariables.set(\"novaSenhaAula12\", nova);",
                                                           "pm.sendRequest({",
                                                           "    url: pm.variables.get(\"baseUrl\") + \"/api/autenticacao/login\",",
@@ -2879,8 +2894,10 @@
                                                           "    header: { \"Content-Type\": \"application/json\" },",
                                                           "    body: { mode: \"raw\", raw: JSON.stringify({ login: pm.variables.get(\"authLogin\"), senha: atual }) }",
                                                           "}, function (err, res) {",
-                                                          "    if (!err && res.code === 200) {",
+                                                          "    if (!err && res.code === 200 && res.json().accessToken) {",
                                                           "        pm.collectionVariables.set(\"tokenOperadorBootstrap\", res.json().accessToken);",
+                                                          "    } else {",
+                                                          "        pm.collectionVariables.set(\"tokenOperadorBootstrap\", \"FALHA_LOGIN_BOOTSTRAP\");",
                                                           "    }",
                                                           "});"
                                                         ]
@@ -3960,7 +3977,9 @@
                                                                                     "if (pm.response.code === 200) {",
                                                                                     "    pm.collectionVariables.set(\"accessToken\", pm.response.json().accessToken);",
                                                                                     "}",
-                                                                         "pm.collectionVariables.set(\"tokenOperadorAula14\", pm.response.json().accessToken);"
+                                                                         "if (pm.response.code === 200 && pm.response.json().accessToken) {",
+                                                                         "    pm.collectionVariables.set(\"tokenOperadorAula14\", pm.response.json().accessToken);",
+                                                                         "}"
                                                                                 ]
                                                                    }
                                                     }
@@ -4372,7 +4391,9 @@
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
                                                                                     "var data = pm.response.json();\nif (data.accessToken) pm.collectionVariables.set(\"accessToken\", data.accessToken);\nif (data.refreshToken) pm.collectionVariables.set(\"refreshToken\", data.refreshToken);\nif (data.refreshTokenExpiresAt) pm.collectionVariables.set(\"refreshTokenExpiresAt\", data.refreshTokenExpiresAt);",
-                                                                         "pm.collectionVariables.set(\"tokenOperadorAula16\", pm.response.json().accessToken);"
+                                                                         "if (pm.response.code === 200 && pm.response.json().accessToken) {",
+                                                                         "    pm.collectionVariables.set(\"tokenOperadorAula16\", pm.response.json().accessToken);",
+                                                                         "}"
                                                                                 ]
                                                                    }
                                                     }
