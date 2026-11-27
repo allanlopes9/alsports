@@ -1158,7 +1158,14 @@
                                                                            ]
                                                               },
                                                       "auth":  {
-                                                                   "type":  "noauth"
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{accessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
                                                                }
                                                   }
                                   },
@@ -1264,7 +1271,14 @@
                                                                            ]
                                                               },
                                                       "auth":  {
-                                                                   "type":  "noauth"
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{accessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
                                                                }
                                                   }
                                   },
@@ -1685,7 +1699,14 @@
                                                                            ]
                                                               },
                                                       "auth":  {
-                                                                   "type":  "noauth"
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{accessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
                                                                }
                                                   }
                                   },
