@@ -22,8 +22,8 @@ import liquibase.resource.ClassLoaderResourceAccessor;
  * <p>O teste cria e remove um database exclusivo. O banco de testes compartilhado
  * {@code alsports_test} é usado apenas como ponto administrativo de conexão
  * para {@code CREATE DATABASE}/{@code DROP DATABASE}; nenhum objeto dele é
- * alterado. A senha vem exclusivamente da variável de ambiente já carregada
- * no processo e nunca é registrada.</p>
+ * alterado. A senha vem do ambiente do processo ou do {@code .env} local e
+ * nunca é registrada.</p>
  */
 class Aula17MigrationRollbackTest {
 
@@ -66,7 +66,7 @@ class Aula17MigrationRollbackTest {
         if (usuario == null || usuario.isBlank()) {
             usuario = "alsports_app";
         }
-        String senha = System.getenv("DB_TEST_PASSWORD");
+        String senha = TestDatabaseCredentials.senhaTeste();
         assertThat(senha).as("DB_TEST_PASSWORD deve estar disponível")
                 .isNotBlank();
 
@@ -101,8 +101,7 @@ class Aula17MigrationRollbackTest {
         } finally {
             try (Connection administrativa =
                     DriverManager.getConnection(BASE, usuario, senha)) {
-                executar(administrativa,
-                        "drop database if exists " + nomeBanco + " with (force)");
+                removerBanco(administrativa, nomeBanco);
             }
         }
     }
@@ -396,6 +395,33 @@ class Aula17MigrationRollbackTest {
     private void executar(Connection conexao, String sql) throws SQLException {
         try (Statement st = conexao.createStatement()) {
             st.executeUpdate(sql);
+        }
+    }
+
+    /**
+     * Remove o banco temporário sem exigir o privilégio {@code pg_signal_backend}.
+     * Uma sessão de manutenção pode estar conectada por alguns instantes; nesse
+     * caso o PostgreSQL devolve o SQLState 55006 e a remoção é repetida.
+     */
+    private void removerBanco(Connection conexao, String nomeBanco)
+            throws SQLException {
+
+        String sql = "drop database if exists " + nomeBanco;
+        for (int tentativa = 0; tentativa < 20; tentativa++) {
+            try {
+                executar(conexao, sql);
+                return;
+            } catch (SQLException ex) {
+                if (!"55006".equals(ex.getSQLState()) || tentativa == 19) {
+                    throw ex;
+                }
+                try {
+                    Thread.sleep(100);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw ex;
+                }
+            }
         }
     }
 }

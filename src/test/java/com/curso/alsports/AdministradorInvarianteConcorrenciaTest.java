@@ -3,6 +3,7 @@ package com.curso.alsports;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.Closeable;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -31,6 +32,8 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import javax.sql.DataSource;
+
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -83,6 +86,12 @@ class AdministradorInvarianteConcorrenciaTest {
     private String loginSegundo;
     private Long idPrimeiro;
     private Long idSegundo;
+    private static DataSource dataSource;
+
+    @Autowired
+    void capturarDataSource(DataSource dataSource) {
+        AdministradorInvarianteConcorrenciaTest.dataSource = dataSource;
+    }
 
     @DynamicPropertySource
     static void datasourceExclusiva(DynamicPropertyRegistry registry) {
@@ -92,7 +101,15 @@ class AdministradorInvarianteConcorrenciaTest {
 
     @AfterAll
     static void removerBanco() {
-        executarNaBase("drop database if exists " + NOME_BANCO + " with (force)");
+        // Libera as conexões do pool antes de remover o database exclusivo.
+        if (dataSource instanceof Closeable closeable) {
+            try {
+                closeable.close();
+            } catch (Exception ignorado) {
+                // A remoção do database abaixo ainda reporta falhas reais.
+            }
+        }
+        executarNaBase("drop database if exists " + NOME_BANCO);
     }
 
     @BeforeEach
@@ -251,7 +268,7 @@ class AdministradorInvarianteConcorrenciaTest {
         if (usuario == null || usuario.isBlank()) {
             usuario = "alsports_app";
         }
-        String senha = System.getenv("DB_TEST_PASSWORD");
+        String senha = TestDatabaseCredentials.senhaTeste();
         if (senha == null || senha.isBlank()) {
             throw new IllegalStateException("DB_TEST_PASSWORD não disponível");
         }

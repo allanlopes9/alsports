@@ -67,10 +67,6 @@
                          "value":  ""
                      },
                      {
-                         "key":  "novaSenha",
-                         "value":  ""
-                     },
-                     {
                          "key":  "pessoaBootstrapId",
                          "value":  ""
                      },
@@ -138,54 +134,66 @@
                          "key":  "contaDescartavelSenha",
                          "value":  ""
                      },
-      {
-        "key":  "produtoExclusaoId",
-        "value":  "",
-        "type":  "default",
-        "enabled":  true
-      },
-      {
-        "key":  "tokenOperadorBootstrap",
-        "value":  "",
-        "type":  "default",
-        "enabled":  true
-      },
-      {
-        "key":  "novaSenhaAula12",
-        "value":  "",
-        "type":  "default",
-        "enabled":  true
-      },
-      {
-        "key":  "tokenOperadorAula14",
-        "value":  "",
-        "type":  "default",
-        "enabled":  true
-      },
-      {
-        "key":  "tokenOperadorAula16",
-        "value":  "",
-        "type":  "default",
-        "enabled":  true
-      },
-      {
-        "key":  "tentativasBloqueio",
-        "value":  "0",
-        "type":  "default",
-        "enabled":  true
-      },
-      {
-        "key":  "cpfAlterado",
-        "value":  "",
-        "type":  "default",
-        "enabled":  true
-      },
-      {
-        "key":  "emailAlterado",
-        "value":  "",
-        "type":  "default",
-        "enabled":  true
-      }
+                     {
+                         "key":  "produtoExclusaoId",
+                         "value":  "",
+                         "type":  "default",
+                         "enabled":  true
+                     },
+                     {
+                         "key":  "tokenOperadorBootstrap",
+                         "value":  "",
+                         "type":  "default",
+                         "enabled":  true
+                     },
+                     {
+                         "key":  "novaSenhaAula12",
+                         "value":  "",
+                         "type":  "default",
+                         "enabled":  true
+                     },
+                     {
+                         "key":  "tokenOperadorAula14",
+                         "value":  "",
+                         "type":  "default",
+                         "enabled":  true
+                     },
+                     {
+                         "key":  "tokenOperadorAula16",
+                         "value":  "",
+                         "type":  "default",
+                         "enabled":  true
+                     },
+                     {
+                         "key":  "tentativasBloqueio",
+                         "value":  "0",
+                         "type":  "default",
+                         "enabled":  true
+                     },
+                     {
+                         "key":  "cpfAlterado",
+                         "value":  "",
+                         "type":  "default",
+                         "enabled":  true
+                     },
+                     {
+                         "key":  "emailAlterado",
+                         "value":  "",
+                         "type":  "default",
+                         "enabled":  true
+                     },
+                     {
+                         "key":  "seqCpfUnico",
+                         "value":  "0",
+                         "type":  "default",
+                         "enabled":  true
+                     },
+                     {
+                         "key":  "limiteTentativasBloqueio",
+                         "value":  "5",
+                         "type":  "default",
+                         "enabled":  true
+                     }
                  ],
     "item":  [
                  {
@@ -1147,11 +1155,15 @@
                                                                                     "    var resto = soma % 11;",
                                                                                     "    return resto \u003c 2 ? 0 : 11 - resto;",
                                                                                     "}",
-                                                                                    "var base = String(Math.floor(Math.random() * 900000000) + 100000000);",
+                                                                                    "var seqCpf = parseInt(pm.collectionVariables.get(\"seqCpfUnico\") || \"0\", 10) + 1;",
+
+                                                                                    "pm.collectionVariables.set(\"seqCpfUnico\", seqCpf);",
+
+                                                                                    "var base = String((Date.now() % 900000000 + seqCpf) % 900000000 + 100000000);",
                                                                                     "var primeiro = digitoCpf(base, 10);",
                                                                                     "var segundo = digitoCpf(base + primeiro, 11);",
                                                                                     "pm.collectionVariables.set(\"cpfGerado\", base + primeiro + segundo);",
-                                                                                    "pm.collectionVariables.set(\"emailGerado\", \"ana.\" + Date.now() + \"@example.com\");"
+                                                                                    "pm.collectionVariables.set(\"emailGerado\", \"ana.\" + Date.now() + \".\" + seqCpf + \"@example.com\");"
                                                                                 ]
                                                                    }
                                                     },
@@ -1264,11 +1276,15 @@
                                                                                     "    var resto = soma % 11;",
                                                                                     "    return resto \u003c 2 ? 0 : 11 - resto;",
                                                                                     "}",
-                                                                                    "var base = String(Math.floor(Math.random() * 900000000) + 100000000);",
+                                                                                    "var seqCpf = parseInt(pm.collectionVariables.get(\"seqCpfUnico\") || \"0\", 10) + 1;",
+
+                                                                                    "pm.collectionVariables.set(\"seqCpfUnico\", seqCpf);",
+
+                                                                                    "var base = String((Date.now() % 900000000 + seqCpf) % 900000000 + 100000000);",
                                                                                     "var primeiro = digitoCpf(base, 10);",
                                                                                     "var segundo = digitoCpf(base + primeiro, 11);",
                                                                                     "pm.collectionVariables.set(\"cpfGerado\", base + primeiro + segundo);",
-                                                                                    "pm.collectionVariables.set(\"emailGerado\", \"bruno.\" + Date.now() + \"@example.com\");"
+                                                                                    "pm.collectionVariables.set(\"emailGerado\", \"bruno.\" + Date.now() + \".\" + seqCpf + \"@example.com\");"
                                                                                 ]
                                                                    }
                                                     },
@@ -2170,11 +2186,15 @@
                                                           "    var resto = soma % 11;",
                                                           "    return resto < 2 ? 0 : 11 - resto;",
                                                           "}",
-                                                          "var base = String(Math.floor(Math.random() * 900000000) + 100000000);",
+                                                          "var seqCpf = parseInt(pm.collectionVariables.get(\"seqCpfUnico\") || \"0\", 10) + 1;",
+
+                                                          "pm.collectionVariables.set(\"seqCpfUnico\", seqCpf);",
+
+                                                          "var base = String((Date.now() % 900000000 + seqCpf) % 900000000 + 100000000);",
                                                           "var d1 = digito(base, 10);",
                                                           "var d2 = digito(base + d1, 11);",
                                                           "pm.collectionVariables.set(\"cpfAlterado\", base + d1 + d2);",
-                                                          "pm.collectionVariables.set(\"emailAlterado\", \"alterada.\" + Date.now() + \"@example.com\");"
+                                                          "pm.collectionVariables.set(\"emailAlterado\", \"alterada.\" + Date.now() + \".\" + seqCpf + \"@example.com\");"
                                                         ]
                                                       }
                                                     }
@@ -2700,11 +2720,15 @@
                                                                                     "    var resto = soma % 11;",
                                                                                     "    return resto \u003c 2 ? 0 : 11 - resto;",
                                                                                     "}",
-                                                                                    "var base = String(Math.floor(Math.random() * 900000000) + 100000000);",
+                                                                                    "var seqCpf = parseInt(pm.collectionVariables.get(\"seqCpfUnico\") || \"0\", 10) + 1;",
+
+                                                                                    "pm.collectionVariables.set(\"seqCpfUnico\", seqCpf);",
+
+                                                                                    "var base = String((Date.now() % 900000000 + seqCpf) % 900000000 + 100000000);",
                                                                                     "var primeiro = digitoCpf(base, 10);",
                                                                                     "var segundo = digitoCpf(base + primeiro, 11);",
                                                                                     "pm.collectionVariables.set(\"cpfGerado\", base + primeiro + segundo);",
-                                                                                    "pm.collectionVariables.set(\"emailGerado\", \"bootstrap.\" + Date.now() + \"@example.com\");"
+                                                                                    "pm.collectionVariables.set(\"emailGerado\", \"bootstrap.\" + Date.now() + \".\" + seqCpf + \"@example.com\");"
                                                                                 ]
                                                                    }
                                                     },
@@ -3417,11 +3441,15 @@
                                                                                     "    var resto = soma % 11;",
                                                                                     "    return resto \u003c 2 ? 0 : 11 - resto;",
                                                                                     "}",
-                                                                                    "var base = String(Math.floor(Math.random() * 900000000) + 100000000);",
+                                                                                    "var seqCpf = parseInt(pm.collectionVariables.get(\"seqCpfUnico\") || \"0\", 10) + 1;",
+
+                                                                                    "pm.collectionVariables.set(\"seqCpfUnico\", seqCpf);",
+
+                                                                                    "var base = String((Date.now() % 900000000 + seqCpf) % 900000000 + 100000000);",
                                                                                     "var primeiro = digitoCpf(base, 10);",
                                                                                     "var segundo = digitoCpf(base + primeiro, 11);",
                                                                                     "pm.collectionVariables.set(\"cpfGerado\", base + primeiro + segundo);",
-                                                                                    "pm.collectionVariables.set(\"emailGerado\", \"aula14.\" + Date.now() + \"@example.com\");"
+                                                                                    "pm.collectionVariables.set(\"emailGerado\", \"aula14.\" + Date.now() + \".\" + seqCpf + \"@example.com\");"
                                                                                 ]
                                                                    }
                                                     },
@@ -4807,14 +4835,22 @@
                              },
                              "event": [
                                  {
+                                     "listen": "prerequest",
+                                     "script": {
+                                         "type": "text/javascript",
+                                         "exec": [
+                                             "pm.collectionVariables.set(\"tentativasBloqueio\", \"0\");"
+                                         ]
+                                     }
+                                 },
+                                 {
                                      "listen": "test",
                                      "script": {
                                          "type": "text/javascript",
                                          "exec": [
                                              "pm.test(\"401\", function () { pm.response.to.have.status(401); });",
                                              "pm.test(\"Mensagem generica\", function () { pm.expect(pm.response.json().message).to.eql(\"Login ou senha inválidos\"); });",
-                                             "pm.test(\"Sem vazamento de credenciais\", function () {\r\n    var texto = pm.response.text();\r\n    pm.expect(texto).to.not.include(pm.collectionVariables.get(\"senhaErrada\"));\r\n    pm.expect(texto).to.not.include(\"accessToken\");\r\n    pm.expect(texto).to.not.include(\"refreshToken\");\r\n});",
-                                           "pm.collectionVariables.set(\"tentativasBloqueio\", \"0\");"
+                                             "pm.test(\"Sem vazamento de credenciais\", function () {\r\n    var texto = pm.response.text();\r\n    pm.expect(texto).to.not.include(pm.collectionVariables.get(\"senhaErrada\"));\r\n    pm.expect(texto).to.not.include(\"accessToken\");\r\n    pm.expect(texto).to.not.include(\"refreshToken\");\r\n});"
                                          ]
                                      }
                                  }
@@ -4863,13 +4899,14 @@
                                              "pm.test(\"401\", function () { pm.response.to.have.status(401); });",
                                              "pm.test(\"Mensagem generica\", function () { pm.expect(pm.response.json().message).to.eql(\"Login ou senha inválidos\"); });",
                                              "pm.test(\"Sem vazamento de credenciais\", function () {\r\n    var texto = pm.response.text();\r\n    pm.expect(texto).to.not.include(pm.collectionVariables.get(\"senhaErrada\"));\r\n    pm.expect(texto).to.not.include(\"accessToken\");\r\n    pm.expect(texto).to.not.include(\"refreshToken\");\r\n});",
-                                           "var n = parseInt(pm.collectionVariables.get(\"tentativasBloqueio\") || \"0\", 10) + 1;",
-                                           "pm.collectionVariables.set(\"tentativasBloqueio\", n);",
-                                           "if (n < 5) {",
-                                           "    postman.setNextRequest(\"02 - Falha de senha - envie 5 vezes\");",
-                                           "} else {",
-                                           "    postman.setNextRequest(\"03 - Senha correta durante bloqueio - 401\");",
-                                           "}"
+                                             "var n = parseInt(pm.collectionVariables.get(\"tentativasBloqueio\") || \"0\", 10) + 1;",
+                                             "pm.collectionVariables.set(\"tentativasBloqueio\", n);",
+                                             "var limite = parseInt(pm.collectionVariables.get(\"limiteTentativasBloqueio\") || \"5\", 10);",
+                                             "if (n < limite) {",
+                                             "    pm.execution.setNextRequest(\"02 - Falha de senha - envie 5 vezes\");",
+                                             "} else {",
+                                             "    pm.execution.setNextRequest(\"03 - Senha correta durante bloqueio - 401\");",
+                                             "}"
                                          ]
                                      }
                                  }
@@ -5132,7 +5169,10 @@
                                      "script": {
                                          "type": "text/javascript",
                                          "exec": [
-                                             "pm.test(\"401\", function () { pm.response.to.have.status(401); });"
+                                             "pm.test(\"401\", function () { pm.response.to.have.status(401); });",
+                                             "['accessToken', 'refreshToken', 'tokenOperadorBootstrap', 'tokenOperadorAula14', 'tokenOperadorAula16', 'adminAccessToken'].forEach(function (nome) {",
+                                             "    pm.collectionVariables.set(nome, \"\");",
+                                             "});"
                                          ]
                                      }
                                  }
