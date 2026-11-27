@@ -181,7 +181,7 @@
                                                                                     "    pm.response.to.have.status(201);",
                                                                                     "});",
                                                                                     "",
-                                                                                    "const body = pm.response.json();",
+                                                                                    "var body = pm.response.json();",
                                                                                     "pm.collectionVariables.set(\"categoriaId\", body.id);"
                                                                                 ],
                                                                        "type":  "text/javascript"
@@ -309,7 +309,7 @@
                                                                                     "    pm.response.to.have.status(201);",
                                                                                     "});",
                                                                                     "",
-                                                                                    "const body = pm.response.json();",
+                                                                                    "var body = pm.response.json();",
                                                                                     "pm.collectionVariables.set(\"fornecedorId\", body.id);"
                                                                                 ],
                                                                        "type":  "text/javascript"
@@ -326,7 +326,7 @@
                                                                  ],
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{\n    \"razaoSocial\": \"Fornecedor Postman LTDA\",\n    \"cnpj\": \"12345678000199\"\n}"
+                                                                   "raw":  "{\n    \"razaoSocial\": \"Fornecedor Postman LTDA\",\n    \"cnpj\": \"11444777000161\"\n}"
                                                                },
                                                       "url":  {
                                                                   "raw":  "{{baseUrl}}/api/fornecedores",
@@ -437,7 +437,7 @@
                                                                                     "    pm.response.to.have.status(201);",
                                                                                     "});",
                                                                                     "",
-                                                                                    "const body = pm.response.json();",
+                                                                                    "var body = pm.response.json();",
                                                                                     "pm.collectionVariables.set(\"produtoId\", body.id);"
                                                                                 ],
                                                                        "type":  "text/javascript"
@@ -1003,43 +1003,6 @@
                                                   }
                                   },
                                   {
-                                      "name":  "12 - Excluir produto",
-                                      "event":  [
-                                                    {
-                                                        "listen":  "test",
-                                                        "script":  {
-                                                                       "exec":  [
-                                                                                    "pm.test(\"Exclusão deve retornar 204\", function () {",
-                                                                                    "    pm.response.to.have.status(204);",
-                                                                                    "});",
-                                                                                    "",
-                                                                                    "pm.test(\"Resposta não deve possuir corpo\", function () {",
-                                                                                    "    pm.expect(pm.response.text()).to.eql(\"\");",
-                                                                                    "});"
-                                                                                ],
-                                                                       "type":  "text/javascript"
-                                                                   }
-                                                    }
-                                                ],
-                                      "request":  {
-                                                      "method":  "DELETE",
-                                                      "header":  [
-
-                                                                 ],
-                                                      "url":  {
-                                                                  "raw":  "{{baseUrl}}/api/produtos/{{produtoId}}",
-                                                                  "host":  [
-                                                                               "{{baseUrl}}"
-                                                                           ],
-                                                                  "path":  [
-                                                                               "api",
-                                                                               "produtos",
-                                                                               "{{produtoId}}"
-                                                                           ]
-                                                              }
-                                                  }
-                                  },
-                                  {
                                       "name":  "Alterar status do produto",
                                       "event":  [
                                                     {
@@ -1086,6 +1049,43 @@
                                                                                   }
                                                                               ]
                                                                }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "12 - Excluir produto",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\"Exclusão deve retornar 204\", function () {",
+                                                                                    "    pm.response.to.have.status(204);",
+                                                                                    "});",
+                                                                                    "",
+                                                                                    "pm.test(\"Resposta não deve possuir corpo\", function () {",
+                                                                                    "    pm.expect(pm.response.text()).to.eql(\"\");",
+                                                                                    "});"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "DELETE",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/produtos/{{produtoId}}",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "produtos",
+                                                                               "{{produtoId}}"
+                                                                           ]
+                                                              }
                                                   }
                                   }
                               ]
@@ -1340,7 +1340,7 @@
                                                                                     "});",
                                                                                     "",
                                                                                     "pm.test(\"Venda inicia ABERTA e sem itens\", function () {",
-                                                                                    "    const body = pm.response.json();",
+                                                                                    "    var body = pm.response.json();",
                                                                                     "    pm.expect(body.status).to.eql(\"ABERTA\");",
                                                                                     "    pm.expect(body.itens).to.be.an(\"array\").that.is.empty;",
                                                                                     "});",
@@ -1809,7 +1809,7 @@
                                                                                                      "    pm.response.to.have.status(200);",
                                                                                                      "});",
                                                                                                      "",
-                                                                                                     "const body = pm.response.json();",
+                                                                                                     "var body = pm.response.json();",
                                                                                                      "",
                                                                                                      "pm.test(\"Quantidade decimal preservada\", function () {",
                                                                                                      "    pm.expect(body.itens[0].quantidade).to.be.closeTo(1.5, 0.0001);",
@@ -1863,7 +1863,7 @@
                                                                                                      "    pm.response.to.have.status(200);",
                                                                                                      "});",
                                                                                                      "",
-                                                                                                     "const body = pm.response.json();",
+                                                                                                     "var body = pm.response.json();",
                                                                                                      "",
                                                                                                      "pm.test(\"Status passa a FINALIZADA\", function () {",
                                                                                                      "    pm.expect(body.status).to.eql(\"FINALIZADA\");",
@@ -4059,7 +4059,15 @@
                                                                      }
                                                                  ],
                                                       "url":  {
-                                                                  "raw":  "{{baseUrl}}/api/autenticacao/login"
+                                                                  "raw":  "{{baseUrl}}/api/autenticacao/login",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                  ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "autenticacao",
+                                                                               "login"
+                                                                  ]
                                                               },
                                                       "auth":  {
                                                                    "type":  "noauth"
@@ -4080,7 +4088,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const data = pm.response.json();\nif (data.accessToken) pm.collectionVariables.set(\"accessToken\", data.accessToken);\nif (data.refreshToken) pm.collectionVariables.set(\"refreshToken\", data.refreshToken);\nif (data.refreshTokenExpiresAt) pm.collectionVariables.set(\"refreshTokenExpiresAt\", data.refreshTokenExpiresAt);"
+                                                                                    "var data = pm.response.json();\nif (data.accessToken) pm.collectionVariables.set(\"accessToken\", data.accessToken);\nif (data.refreshToken) pm.collectionVariables.set(\"refreshToken\", data.refreshToken);\nif (data.refreshTokenExpiresAt) pm.collectionVariables.set(\"refreshTokenExpiresAt\", data.refreshTokenExpiresAt);"
                                                                                 ]
                                                                    }
                                                     }
@@ -4097,7 +4105,14 @@
                                                                      }
                                                                  ],
                                                       "url":  {
-                                                                  "raw":  "{{baseUrl}}/api/pessoas"
+                                                                  "raw":  "{{baseUrl}}/api/pessoas",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                  ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "pessoas"
+                                                                  ]
                                                               },
                                                       "auth":  {
                                                                    "type":  "bearer",
@@ -4125,7 +4140,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const data = pm.response.json(); if (data.id) pm.collectionVariables.set(\"pessoaAula16Id\", data.id);"
+                                                                                    "var data = pm.response.json(); if (data.id) pm.collectionVariables.set(\"pessoaAula16Id\", data.id);"
                                                                                 ]
                                                                    }
                                                     }
@@ -4142,7 +4157,14 @@
                                                                      }
                                                                  ],
                                                       "url":  {
-                                                                  "raw":  "{{baseUrl}}/api/contas-acesso"
+                                                                  "raw":  "{{baseUrl}}/api/contas-acesso",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                  ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "contas-acesso"
+                                                                  ]
                                                               },
                                                       "auth":  {
                                                                    "type":  "bearer",
@@ -4170,7 +4192,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const data = pm.response.json(); if (data.id) pm.collectionVariables.set(\"contaAula16Id\", data.id);"
+                                                                                    "var data = pm.response.json(); if (data.id) pm.collectionVariables.set(\"contaAula16Id\", data.id);"
                                                                                 ]
                                                                    }
                                                     }
@@ -4187,7 +4209,15 @@
                                                                      }
                                                                  ],
                                                       "url":  {
-                                                                  "raw":  "{{baseUrl}}/api/autenticacao/login"
+                                                                  "raw":  "{{baseUrl}}/api/autenticacao/login",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                  ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "autenticacao",
+                                                                               "login"
+                                                                  ]
                                                               },
                                                       "auth":  {
                                                                    "type":  "noauth"
@@ -4208,7 +4238,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const data = pm.response.json();\nif (data.accessToken) pm.collectionVariables.set(\"accessToken\", data.accessToken);\nif (data.refreshToken) pm.collectionVariables.set(\"refreshToken\", data.refreshToken);\nif (data.refreshTokenExpiresAt) pm.collectionVariables.set(\"refreshTokenExpiresAt\", data.refreshTokenExpiresAt);"
+                                                                                    "var data = pm.response.json();\nif (data.accessToken) pm.collectionVariables.set(\"accessToken\", data.accessToken);\nif (data.refreshToken) pm.collectionVariables.set(\"refreshToken\", data.refreshToken);\nif (data.refreshTokenExpiresAt) pm.collectionVariables.set(\"refreshTokenExpiresAt\", data.refreshTokenExpiresAt);"
                                                                                 ]
                                                                    }
                                                     }
@@ -4225,7 +4255,15 @@
                                                                      }
                                                                  ],
                                                       "url":  {
-                                                                  "raw":  "{{baseUrl}}/api/contas-acesso/me"
+                                                                  "raw":  "{{baseUrl}}/api/contas-acesso/me",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                  ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "contas-acesso",
+                                                                               "me"
+                                                                  ]
                                                               },
                                                       "auth":  {
                                                                    "type":  "bearer",
@@ -4261,7 +4299,14 @@
                                                                      }
                                                                  ],
                                                       "url":  {
-                                                                  "raw":  "{{baseUrl}}/api/contas-acesso"
+                                                                  "raw":  "{{baseUrl}}/api/contas-acesso",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                  ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "contas-acesso"
+                                                                  ]
                                                               },
                                                       "auth":  {
                                                                    "type":  "bearer",
@@ -4306,7 +4351,15 @@
                                                                      }
                                                                  ],
                                                       "url":  {
-                                                                  "raw":  "{{baseUrl}}/api/autenticacao/refresh"
+                                                                  "raw":  "{{baseUrl}}/api/autenticacao/refresh",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                  ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "autenticacao",
+                                                                               "refresh"
+                                                                  ]
                                                               },
                                                       "auth":  {
                                                                    "type":  "noauth"
@@ -4327,7 +4380,7 @@
                                                         "script":  {
                                                                        "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "const data = pm.response.json();\nif (data.accessToken) pm.collectionVariables.set(\"accessToken\", data.accessToken);\nif (data.refreshToken) pm.collectionVariables.set(\"refreshToken\", data.refreshToken);\nif (data.refreshTokenExpiresAt) pm.collectionVariables.set(\"refreshTokenExpiresAt\", data.refreshTokenExpiresAt);"
+                                                                                    "var data = pm.response.json();\nif (data.accessToken) pm.collectionVariables.set(\"accessToken\", data.accessToken);\nif (data.refreshToken) pm.collectionVariables.set(\"refreshToken\", data.refreshToken);\nif (data.refreshTokenExpiresAt) pm.collectionVariables.set(\"refreshTokenExpiresAt\", data.refreshTokenExpiresAt);"
                                                                                 ]
                                                                    }
                                                     }
@@ -4344,7 +4397,15 @@
                                                                      }
                                                                  ],
                                                       "url":  {
-                                                                  "raw":  "{{baseUrl}}/api/contas-acesso/me"
+                                                                  "raw":  "{{baseUrl}}/api/contas-acesso/me",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                  ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "contas-acesso",
+                                                                               "me"
+                                                                  ]
                                                               },
                                                       "auth":  {
                                                                    "type":  "bearer",
@@ -4380,7 +4441,15 @@
                                                                      }
                                                                  ],
                                                       "url":  {
-                                                                  "raw":  "{{baseUrl}}/api/autenticacao/logout"
+                                                                  "raw":  "{{baseUrl}}/api/autenticacao/logout",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                  ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "autenticacao",
+                                                                               "logout"
+                                                                  ]
                                                               },
                                                       "auth":  {
                                                                    "type":  "noauth"
@@ -4418,7 +4487,15 @@
                                                                      }
                                                                  ],
                                                       "url":  {
-                                                                  "raw":  "{{baseUrl}}/api/autenticacao/refresh"
+                                                                  "raw":  "{{baseUrl}}/api/autenticacao/refresh",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                  ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "autenticacao",
+                                                                               "refresh"
+                                                                  ]
                                                               },
                                                       "auth":  {
                                                                    "type":  "noauth"
@@ -4456,7 +4533,15 @@
                                                                      }
                                                                  ],
                                                       "url":  {
-                                                                  "raw":  "{{baseUrl}}/api/contas-acesso/me"
+                                                                  "raw":  "{{baseUrl}}/api/contas-acesso/me",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                  ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "contas-acesso",
+                                                                               "me"
+                                                                  ]
                                                               },
                                                       "auth":  {
                                                                    "type":  "bearer",
@@ -4492,7 +4577,15 @@
                                                                      }
                                                                  ],
                                                       "url":  {
-                                                                  "raw":  "{{baseUrl}}/api/autenticacao/logout-todos"
+                                                                  "raw":  "{{baseUrl}}/api/autenticacao/logout-todos",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                  ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "autenticacao",
+                                                                               "logout-todos"
+                                                                  ]
                                                               },
                                                       "auth":  {
                                                                    "type":  "bearer",
