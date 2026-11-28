@@ -232,7 +232,8 @@ não quatro, e apenas uma delas emite `BLOQUEIO_TEMPORARIO_ATIVADO`.
 A_atividade autônoma_ correspondente está em
 `Aula17ProtecaoAuditoriaTest.duasFalhasConcorrentesNaoDevemPerderAtualizacaoDoContador`:
 duas transações coordenadas por `CountDownLatch`, uma falha em cada, sem
-`Thread.sleep`, com relógio controlado e limpeza explícita via JDBC.
+`Thread.sleep` na sincronização, com relógio controlado e limpeza explícita via
+JDBC.
 
 ### Por que o upsert é específico do PostgreSQL?
 
@@ -591,8 +592,11 @@ mvn -B clean verify
 ```
 
 A presença da variável foi confirmada apenas booleanamente e seu valor nunca
-foi exibido. Os testes usam PostgreSQL real, `Clock` controlado e nenhum
-`Thread.sleep`.
+foi exibido. Os testes usam PostgreSQL real e `Clock` controlado; quando a
+variável não está no processo, usuário, senha e URL são lidos do `.env` local.
+`Thread.sleep` aparece apenas no retry de limpeza do banco temporário
+(`TestDatabaseCleanup`, no máximo 19 esperas de 100 ms), nunca na lógica
+testada.
 
 Para verificar a collection:
 

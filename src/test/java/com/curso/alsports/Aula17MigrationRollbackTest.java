@@ -22,15 +22,21 @@ import liquibase.resource.ClassLoaderResourceAccessor;
  * <p>O teste cria e remove um database exclusivo. O banco de testes compartilhado
  * {@code alsports_test} é usado apenas como ponto administrativo de conexão
  * para {@code CREATE DATABASE}/{@code DROP DATABASE}; nenhum objeto dele é
- * alterado. A senha vem do ambiente do processo ou do {@code .env} local e
- * nunca é registrada.</p>
+ * alterado. Usuário, senha e URL vêm do ambiente do processo ou do
+ * {@code .env} local e nunca são registrados.</p>
  */
 class Aula17MigrationRollbackTest {
 
     private static final String CHANGELOG =
             "db/changelog/db.changelog-master.yaml";
-    private static final String HOST = "jdbc:postgresql://localhost:5432/";
-    private static final String BASE = HOST + "alsports_test";
+    private static String urlBase() {
+        return TestDatabaseCredentials.urlTeste();
+    }
+
+    private static String prefixoBanco() {
+        String url = urlBase();
+        return url.substring(0, url.lastIndexOf('/') + 1);
+    }
 
     private static final String[] TABELAS = {
             "protecao_autenticacao",
@@ -62,20 +68,17 @@ class Aula17MigrationRollbackTest {
     void migrations010E011DevemAplicarReverterEReaplicarEmBancoIsolado()
             throws Exception {
 
-        String usuario = System.getenv("DB_TEST_USERNAME");
-        if (usuario == null || usuario.isBlank()) {
-            usuario = "alsports_app";
-        }
+        String usuario = TestDatabaseCredentials.usuarioTeste();
         String senha = TestDatabaseCredentials.senhaTeste();
         assertThat(senha).as("DB_TEST_PASSWORD deve estar disponível")
                 .isNotBlank();
 
         String nomeBanco = "alsports_a17_"
                 + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
-        String urlTemporario = HOST + nomeBanco;
+        String urlTemporario = prefixoBanco() + nomeBanco;
 
         try (Connection administrativa =
-                DriverManager.getConnection(BASE, usuario, senha)) {
+                DriverManager.getConnection(urlBase(), usuario, senha)) {
             executar(administrativa, "create database " + nomeBanco);
         }
 
@@ -100,8 +103,8 @@ class Aula17MigrationRollbackTest {
             verificarMigration011Aplicada(urlTemporario, usuario, senha);
         } finally {
             try (Connection administrativa =
-                    DriverManager.getConnection(BASE, usuario, senha)) {
-                removerBanco(administrativa, nomeBanco);
+                    DriverManager.getConnection(urlBase(), usuario, senha)) {
+                TestDatabaseCleanup.removerBanco(administrativa, nomeBanco);
             }
         }
     }
@@ -398,30 +401,4 @@ class Aula17MigrationRollbackTest {
         }
     }
 
-    /**
-     * Remove o banco temporário sem exigir o privilégio {@code pg_signal_backend}.
-     * Uma sessão de manutenção pode estar conectada por alguns instantes; nesse
-     * caso o PostgreSQL devolve o SQLState 55006 e a remoção é repetida.
-     */
-    private void removerBanco(Connection conexao, String nomeBanco)
-            throws SQLException {
-
-        String sql = "drop database if exists " + nomeBanco;
-        for (int tentativa = 0; tentativa < 20; tentativa++) {
-            try {
-                executar(conexao, sql);
-                return;
-            } catch (SQLException ex) {
-                if (!"55006".equals(ex.getSQLState()) || tentativa == 19) {
-                    throw ex;
-                }
-                try {
-                    Thread.sleep(100);
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    throw ex;
-                }
-            }
-        }
-    }
 }

@@ -37,6 +37,17 @@ class TestDatabaseCredentialsTest {
     }
 
     @Test
+    void lerDoEnvAceitaBomEspacoInicialEExport() throws IOException {
+        Path arquivo = temporario.resolve(".env");
+        Files.writeString(arquivo,
+                "\uFEFF  export DB_TEST_PASSWORD=valorFalso\r\n",
+                StandardCharsets.UTF_8);
+
+        assertThat(TestDatabaseCredentials.lerDoEnv(arquivo, "DB_TEST_PASSWORD"))
+                .isEqualTo("valorFalso");
+    }
+
+    @Test
     void lerDoEnvRetornaNuloQuandoArquivoNaoExiste() {
         Path arquivo = temporario.resolve("inexistente.env");
 
@@ -50,6 +61,47 @@ class TestDatabaseCredentialsTest {
         Files.writeString(arquivo, "DB_TEST_PASSWORD=\r\n", StandardCharsets.UTF_8);
 
         assertThat(TestDatabaseCredentials.lerDoEnv(arquivo, "DB_TEST_PASSWORD"))
+                .isNull();
+    }
+
+    @Test
+    void resolverPrefereValorDoAmbiente() throws IOException {
+        Path arquivo = temporario.resolve(".env");
+        Files.writeString(arquivo, "DB_TEST_PASSWORD=doEnv\r\n",
+                StandardCharsets.UTF_8);
+
+        assertThat(TestDatabaseCredentials.resolver(
+                "DB_TEST_PASSWORD", "padrao", "doAmbiente", arquivo))
+                .isEqualTo("doAmbiente");
+    }
+
+    @Test
+    void resolverUsaEnvQuandoAmbienteEstaVazio() throws IOException {
+        Path arquivo = temporario.resolve(".env");
+        Files.writeString(arquivo, "DB_TEST_USERNAME=doEnv\r\n",
+                StandardCharsets.UTF_8);
+
+        assertThat(TestDatabaseCredentials.resolver(
+                "DB_TEST_USERNAME", "alsports_app", "  ", arquivo))
+                .isEqualTo("doEnv");
+    }
+
+    @Test
+    void resolverUsaPadraoQuandoNadaEstaDisponivel() {
+        Path arquivo = temporario.resolve("inexistente.env");
+
+        assertThat(TestDatabaseCredentials.resolver(
+                "DB_TEST_URL", "jdbc:postgresql://localhost:5432/alsports_test",
+                null, arquivo))
+                .isEqualTo("jdbc:postgresql://localhost:5432/alsports_test");
+    }
+
+    @Test
+    void resolverSemPadraoRetornaNuloQuandoNadaEstaDisponivel() {
+        Path arquivo = temporario.resolve("inexistente.env");
+
+        assertThat(TestDatabaseCredentials.resolver(
+                "DB_TEST_PASSWORD", null, null, arquivo))
                 .isNull();
     }
 }

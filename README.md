@@ -860,7 +860,7 @@ A suíte possuía 398 testes aprovados no marco da Aula 16. A Aula 16 havia acre
 - `Aula17AuditoriaObrigatoriaTest` — falha na gravação do evento reverte a alteração de status; com a auditoria restaurada, status e evento são confirmados juntos;
 - `OpenApiDocumentationTest` — ampliado para verificar `/api/auditoria-seguranca`, `EventoSegurancaResponse`, ausência de `identificadorHash`/segredos e a tag `Auditoria de segurança`.
 
-Nenhum teste usa `Thread.sleep`; o tempo é controlado por `Clock`. Os dados criados são exclusivos e removidos ao final, com limpeza explícita por JDBC. O teste de rollback usa um banco temporário e não apaga `alsports_test`.
+Os testes de tempo são controlados por `Clock`, sem `Thread.sleep` na lógica testada. A única espera curta fica na limpeza do banco temporário (`TestDatabaseCleanup`): até 20 tentativas com 100 ms quando o PostgreSQL devolve `55006`. Os dados criados são exclusivos e removidos ao final, com limpeza explícita por JDBC. O teste de rollback usa um banco temporário e não apaga `alsports_test`.
 
 ### Testes de domínio da Aula 15
 

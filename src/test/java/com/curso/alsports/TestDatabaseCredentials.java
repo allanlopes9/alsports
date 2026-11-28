@@ -12,17 +12,43 @@ import java.util.stream.Stream;
  *
  * <p>As variáveis de ambiente têm precedência. Quando o processo não as
  * carrega, o arquivo {@code .env} na raiz do projeto é usado, sem registrar
- * valores em logs nem em arquivos versionados.</p>
+ * valores em logs nem em arquivos versionados. A leitura aceita BOM, espaço
+ * inicial e o prefixo {@code export}.</p>
  */
 final class TestDatabaseCredentials {
+
+    private static final String USUARIO_PADRAO = "alsports_app";
+    private static final String URL_PADRAO =
+            "jdbc:postgresql://localhost:5432/alsports_test";
 
     private TestDatabaseCredentials() {
     }
 
     static String senhaTeste() {
-        String valor = System.getenv("DB_TEST_PASSWORD");
+        return resolver("DB_TEST_PASSWORD", null);
+    }
+
+    static String usuarioTeste() {
+        return resolver("DB_TEST_USERNAME", USUARIO_PADRAO);
+    }
+
+    static String urlTeste() {
+        return resolver("DB_TEST_URL", URL_PADRAO);
+    }
+
+    static String resolver(String chave, String padrao) {
+        return resolver(chave, padrao, System.getenv(chave), Path.of(".env"));
+    }
+
+    static String resolver(
+            String chave, String padrao, String valorAmbiente, Path arquivo) {
+
+        String valor = valorAmbiente;
         if (valor == null || valor.isBlank()) {
-            valor = lerDoEnv(Path.of(".env"), "DB_TEST_PASSWORD");
+            valor = lerDoEnv(arquivo, chave);
+        }
+        if (valor == null || valor.isBlank()) {
+            return padrao;
         }
         return valor;
     }
@@ -33,7 +59,8 @@ final class TestDatabaseCredentials {
         }
         String prefixo = chave + "=";
         try (Stream<String> linhas = Files.lines(arquivo, StandardCharsets.UTF_8)) {
-            return linhas.filter(linha -> linha.startsWith(prefixo))
+            return linhas.map(TestDatabaseCredentials::normalizar)
+                    .filter(linha -> linha.startsWith(prefixo))
                     .map(linha -> linha.substring(prefixo.length()).trim())
                     .map(TestDatabaseCredentials::removerAspas)
                     .filter(valor -> !valor.isEmpty())
@@ -42,6 +69,17 @@ final class TestDatabaseCredentials {
         } catch (IOException ex) {
             throw new UncheckedIOException("Falha ao ler " + arquivo, ex);
         }
+    }
+
+    private static String normalizar(String linha) {
+        String valor = linha.trim();
+        if (valor.startsWith("\uFEFF")) {
+            valor = valor.substring(1).trim();
+        }
+        if (valor.startsWith("export ")) {
+            valor = valor.substring("export ".length()).trim();
+        }
+        return valor;
     }
 
     private static String removerAspas(String valor) {

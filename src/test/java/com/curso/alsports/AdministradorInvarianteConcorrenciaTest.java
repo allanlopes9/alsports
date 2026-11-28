@@ -18,6 +18,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import javax.sql.DataSource;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,8 +34,6 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import javax.sql.DataSource;
-
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -53,18 +53,24 @@ import com.curso.alsports.service.ContaAcessoService;
  *
  * <p>Cada teste usa um database PostgreSQL exclusivo, criado antes da abertura
  * do contexto. A sincronização é feita apenas com {@link CountDownLatch}; não
- * há {@code Thread.sleep} nem espera por tempo arbitrário.</p>
+ * há {@code Thread.sleep} na sincronização; a limpeza final usa retry curto e
+ * limitado caso o database ainda esteja em uso.</p>
  */
 @SpringBootTest
 @ActiveProfiles("test")
 class AdministradorInvarianteConcorrenciaTest {
 
-    private static final String BASE =
-            "jdbc:postgresql://localhost:5432/alsports_test";
     private static final String NOME_BANCO = "alsports_a17_inv_"
             + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
-    private static final String URL = "jdbc:postgresql://localhost:5432/"
-            + NOME_BANCO;
+
+    private static String urlBase() {
+        return TestDatabaseCredentials.urlTeste();
+    }
+
+    private static String urlTemporario() {
+        String url = urlBase();
+        return url.substring(0, url.lastIndexOf('/') + 1) + NOME_BANCO;
+    }
     private static final String SENHA = "invariante-senha-2026";
 
     @Autowired
@@ -96,20 +102,23 @@ class AdministradorInvarianteConcorrenciaTest {
     @DynamicPropertySource
     static void datasourceExclusiva(DynamicPropertyRegistry registry) {
         criarBanco();
-        registry.add("spring.datasource.url", () -> URL);
+        registry.add("spring.datasource.url", () -> urlTemporario());
     }
 
     @AfterAll
     static void removerBanco() {
         // Libera as conexões do pool antes de remover o database exclusivo.
-        if (dataSource instanceof Closeable closeable) {
-            try {
-                closeable.close();
-            } catch (Exception ignorado) {
-                // A remoção do database abaixo ainda reporta falhas reais.
+        Exception falhaFechamento = TestDatabaseCleanup.tentarFechar(
+                dataSource instanceof Closeable closeable ? closeable : null);
+        try {
+            removerBancoDoPostgres();
+        } catch (RuntimeException ex) {
+            if (falhaFechamento != null) {
+                ex.addSuppressed(falhaFechamento);
             }
+            throw ex;
         }
-        executarNaBase("drop database if exists " + NOME_BANCO);
+        TestDatabaseCleanup.lancarSeFalhou(falhaFechamento);
     }
 
     @BeforeEach
@@ -263,23 +272,38 @@ class AdministradorInvarianteConcorrenciaTest {
         executarNaBase("create database " + NOME_BANCO);
     }
 
+    private static void removerBancoDoPostgres() {
+        comBase("drop database " + NOME_BANCO,
+                conexao -> TestDatabaseCleanup.removerBanco(conexao, NOME_BANCO));
+    }
+
     private static void executarNaBase(String sql) {
-        String usuario = System.getenv("DB_TEST_USERNAME");
-        if (usuario == null || usuario.isBlank()) {
-            usuario = "alsports_app";
-        }
+        comBase(sql, conexao -> {
+            try (Statement st = conexao.createStatement()) {
+                st.executeUpdate(sql);
+            }
+        });
+    }
+
+    private static void comBase(String descricao, AcaoBase acao) {
+        String usuario = TestDatabaseCredentials.usuarioTeste();
         String senha = TestDatabaseCredentials.senhaTeste();
         if (senha == null || senha.isBlank()) {
             throw new IllegalStateException("DB_TEST_PASSWORD não disponível");
         }
 
-        try (Connection conexao = DriverManager.getConnection(BASE, usuario, senha);
-             Statement st = conexao.createStatement()) {
-            st.executeUpdate(sql);
+        try (Connection conexao =
+                DriverManager.getConnection(urlBase(), usuario, senha)) {
+            acao.executar(conexao);
         } catch (SQLException ex) {
             throw new IllegalStateException(
-                    "Falha ao preparar database de teste: " + sql, ex);
+                    "Falha ao preparar database de teste: " + descricao, ex);
         }
+    }
+
+    @FunctionalInterface
+    private interface AcaoBase {
+        void executar(Connection conexao) throws SQLException;
     }
 
     private static String sufixo() {
